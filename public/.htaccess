@@ -1,0 +1,8 @@
+# FutsalHub — Apache front controller
+# Point the virtual host DocumentRoot at this public/ directory.
+Options -Indexes
+RewriteEngine On
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

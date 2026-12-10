@@ -1,0 +1,347 @@
+# FutsalHub
+
+A web-based futsal court booking and management system built as the practical artefact for **6CS007 Project and Professionalism**.
+
+| | |
+|---|---|
+| **Student** | Nayan Nembang (2511204) |
+| **Programme** | BSc (Hons) Computer Science |
+| **College** | Biratnagar International College |
+| **Supervisor** | Bishal Jimee |
+| **Stack** | PHP 8, MySQL/MariaDB, HTML5, CSS3, vanilla JavaScript |
+| **API testing** | Postman collection + local environment, verified with Newman |
+
+The application gives players a live availability and checkout flow, gives venue owners a management studio, and gives the platform administrator an approval and moderation console.
+
+---
+
+## 1. Log book deliverables covered
+
+The current log book entry asked for three things. All three are implemented in this repository:
+
+| Log book task | Where it lives |
+|---|---|
+| **Make templates and design for the database** | Server-rendered PHP templates in `resources/views/`, the design system in `public/assets/css/`, the MySQL schema in `database/schema.sql`, the demo data in `database/seed.sql`, and the written design in [`docs/database-design.md`](docs/database-design.md). |
+| **Initialise the backend** | PHP application core (router, request/response, auth, CSRF, validation), repositories, services, web controllers and JSON API controllers under `app/`; routes in `routes/`; front controller in `public/index.php`. |
+| **Initialise Postman for API testing** | Importable collection and environment in `postman/`, with captured tokens/IDs, positive and negative assertions, and a documented Newman command. See [`docs/api.md`](docs/api.md). |
+
+---
+
+## 2. Features
+
+### Players (customers)
+- Browse approved venues with search and city filters.
+- View venue details, amenities, opening hours, courts and price bands.
+- Check live 30-minute availability for a chosen court and date.
+- Select a contiguous slot (30–180 minutes) and create a held booking.
+- Complete payment through the mock gateway, which follows the same server-side confirmation pattern intended for eSewa/Khalti.
+- View upcoming bookings, booking history, payment history and a printable receipt-style detail page.
+- Cancel pending/confirmed bookings before the slot starts.
+
+### Venue owners
+- Owner dashboard with net earnings, gross booking value, commission paid and upcoming bookings.
+- Manage a portfolio of venues (create new venues for admin approval, edit details).
+- Add courts and 30-minute pricing rules.
+- See bookings across all owned venues.
+- Mark confirmed bookings as completed or cancel them (with commission reversal).
+
+### Platform administrator
+- Platform stats: commission earned, gross booking value, total bookings, venue counts.
+- Approve or reject venue applications with a rejection reason.
+- Inspect venue performance and recent bookings.
+- Suspend/reactivate non-admin accounts.
+- Change the default commission rate; venue-specific overrides take precedence and historical bookings retain their stored rate.
+
+### Engineering
+- Bearer-token authentication for the JSON API; session authentication for the server-rendered pages.
+- CSRF protection for session-authenticated state changes.
+- Password hashing with `password_hash` / `password_verify`.
+- Hashed API tokens (SHA-256) with expiry.
+- Prepared statements everywhere; output escaping in templates.
+- Server-calculated totals, prices, commission and net amounts.
+- Database-enforced double-booking prevention through the `booking_slots` composite primary key.
+- Structured JSON errors with validation details.
+- Responsive layouts for desktop, tablet and mobile.
+
+---
+
+## 3. Quick start
+
+### Requirements
+- PHP **8.1+** with `pdo_mysql`, `mbstring` and `openssl` (tested on PHP 8.5.13).
+- MySQL 5.7+ or MariaDB 10.4+ (tested on MariaDB 10.4.32 shipped with XAMPP).
+- A modern browser.
+- Optional: Node.js/npm for the Newman command-line API run, or the Postman desktop app.
+
+There are **no Composer or npm runtime dependencies**.
+
+### 3.1 Start the database
+Start MySQL/MariaDB from the XAMPP control panel, or from a terminal:
+
+```powershell
+C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+```
+
+The default configuration expects:
+
+```text
+host: 127.0.0.1
+port: 3306
+database: futsal_booking
+username: root
+password: (empty)
+```
+
+### 3.2 Configure the environment
+Copy `.env.example` to `.env` and adjust if your database credentials differ.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+`DB_TIMEZONE=+05:45` keeps MySQL session time aligned with `APP_TIMEZONE=Asia/Kathmandu`. Do not remove it unless you change both settings together.
+
+### 3.3 Install the schema and demo data
+```powershell
+php database/install.php
+```
+
+> **Warning:** the installer drops and recreates the `futsal_booking` database. Run it only on a development machine.
+
+Expected output:
+
+```text
+Schema created.
+Seed data inserted.
+Database 'futsal_booking' is ready.
+```
+
+### 3.4 Run the application
+From the project root:
+
+```powershell
+php -S 127.0.0.1:8000 -t public public/router.php
+```
+
+Open <http://127.0.0.1:8000>.
+
+If `php` is not on your PATH, use the XAMPP binary:
+
+```powershell
+C:\xampp\php\php.exe -S 127.0.0.1:8000 -t public public/router.php
+```
+
+### Optional: Apache / XAMPP virtual host
+The front controller is `public/index.php`, and `public/.htaccess` contains the rewrite rules. Point a virtual host at the `public` directory and enable `mod_rewrite` and `AllowOverride All`.
+
+Example `httpd-vhosts.conf` entry:
+
+```apache
+<VirtualHost *:80>
+    ServerName futsalhub.test
+    DocumentRoot "C:/Users/nayan/OneDrive/Documents/Default Project/public"
+    <Directory "C:/Users/nayan/OneDrive/Documents/Default Project/public">
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+Then add `127.0.0.1 futsalhub.test` to `C:\Windows\System32\drivers\etc\hosts` and set `APP_URL=http://futsalhub.test` in `.env`.
+
+---
+
+## 4. Demo accounts
+
+All seeded accounts use the password **`Password123!`**.
+
+| Role | Email | Landing page |
+|---|---|---|
+| Platform admin | `admin@futsalhub.test` | `/admin/dashboard` |
+| Venue owner | `owner@futsalhub.test` | `/owner/dashboard` |
+| Venue owner (second) | `owner2@futsalhub.test` | `/owner/dashboard` |
+| Player | `customer@futsalhub.test` | `/dashboard` |
+| Player (second) | `rita@futsalhub.test` | `/dashboard` |
+
+The login page includes one-click demo buttons that fill and submit these credentials.
+
+Seed bookings use references `FB-DEMO-0001` to `FB-DEMO-0005`. `FB-DEMO-0003` is a pending hold that can be used to demonstrate checkout and the mock payment screen.
+
+---
+
+## 5. Postman API testing
+
+### Import
+1. Open Postman → **Import**.
+2. Import `postman/FutsalHub.postman_collection.json`.
+3. Import `postman/FutsalHub-Local.postman_environment.json`.
+4. Select the **FutsalHub Local** environment in the top-right environment selector.
+5. Make sure the PHP server is running on `http://127.0.0.1:8000`.
+
+### Run
+Run the folders **in order** with the Collection Runner:
+
+1. `00 · Health & auth`
+2. `01 · Public discovery`
+3. `02 · Customer booking & payment`
+4. `03 · Venue owner`
+5. `04 · Platform admin`
+6. `05 · Negative & role checks`
+
+The collection writes these values into the active environment as it runs: bearer tokens, venue slug, court ID, booking date, availability slots, booking reference/ID, payment ID, owner venue/court IDs, and the admin moderation target.
+
+### Expected result
+The collection contains **44 requests** and **117 assertions**. A clean run finishes with **0 failures**.
+
+### Command line (Newman)
+```powershell
+npx newman run postman/FutsalHub.postman_collection.json `
+  -e postman/FutsalHub-Local.postman_environment.json `
+  --reporters cli
+```
+
+The Postman run creates a throwaway player, a booking, a cancellation and a test venue. Run `php database/install.php` afterwards to restore the clean demo dataset.
+
+### Rebuilding the collection
+`postman/build.php` is the source of truth for the collection and environment. After editing it:
+
+```powershell
+php postman/build.php
+```
+
+---
+
+## 6. Payment integration status
+
+The proposal specifies **eSewa/Khalti sandbox integration** in a later phase. No merchant credentials were supplied with this submission, so the production adapters are deliberately disabled and the application ships with a clearly labelled test gateway.
+
+Current behaviour:
+
+| Gateway | Behaviour |
+|---|---|
+| `mock` | Enabled. Creates a payment record, opens `/payment/mock/{id}`, and completes only through a server-side verification endpoint. Demonstrates success, failure and cancellation outcomes. |
+| `esewa` | Returns `503 GATEWAY_NOT_CONFIGURED` until `ESEWA_MERCHANT_CODE` / `ESEWA_SECRET_KEY` are provided. |
+| `khalti` | Returns `503 GATEWAY_NOT_CONFIGURED` until `KHALTI_PUBLIC_KEY` / `KHALTI_SECRET_KEY` are provided. |
+| callbacks | The `/api/payments/callback/{gateway}` endpoint is scaffolded and returns `501` until the gateway-specific signature verification is implemented. |
+
+The mock flow calls the same `PaymentService::completeMock()` transaction that a real callback would use, so booking confirmation, commission calculation and slot locking are exercised end to end.
+
+**No real money is charged.**
+
+---
+
+## 7. Project structure
+
+```text
+.
+├── app/
+│   ├── Controllers/
+│   │   ├── Api/                  JSON API controllers
+│   │   └── Web/                  server-rendered page controllers
+│   ├── Core/                     router, auth, CSRF, database, request/response, validator, view
+│   ├── Repositories/             SQL access per aggregate
+│   ├── Services/                 booking, payment and commission business rules
+│   └── Support/helpers.php       shared helpers (money, dates, config, asset URLs)
+├── bootstrap/app.php             autoloader, environment, timezone, session, database
+├── config/config.php             application configuration
+├── database/
+│   ├── schema.sql                table definitions and constraints
+│   ├── seed.sql                  demo accounts, venues, courts, bookings and payments
+│   └── install.php               drop/recreate/seed installer
+├── docs/
+│   ├── api.md                    API reference
+│   └── database-design.md        data model and design rationale
+├── postman/
+│   ├── FutsalHub.postman_collection.json
+│   ├── FutsalHub-Local.postman_environment.json
+│   └── build.php                 regenerates the two JSON files
+├── public/
+│   ├── index.php                 front controller
+│   ├── router.php                PHP built-in server router
+│   ├── .htaccess                 Apache rewrite rules
+│   └── assets/                   CSS, JavaScript, images, favicon
+├── resources/views/              PHP templates
+├── routes/
+│   ├── api.php                   `/api/*`
+│   └── web.php                   page routes
+├── .env.example
+├── README.md
+└── ...
+```
+
+---
+
+## 8. Database in one minute
+
+The full data dictionary is in [`docs/database-design.md`](docs/database-design.md).
+
+- `users`, `auth_tokens`, `settings` — identity and platform configuration.
+- `venues`, `courts`, `operating_hours`, `pricing_rules` — the supply side.
+- `bookings` — commercial record of a reservation with snapshotted rate, commission and net amount.
+- `booking_slots` — one row per occupied 30-minute slot; its composite primary key is the anti-double-booking guarantee.
+- `payments` — every gateway attempt, including failed and cancelled attempts, for audit.
+
+The key constraint is:
+
+```sql
+PRIMARY KEY (court_id, booking_date, slot_start)
+```
+
+Two active bookings cannot write the same court/date/slot row, even if two requests arrive at the same instant. The service layer also uses transactions and duplicate-key handling to turn that constraint into a clean `409 SLOT_UNAVAILABLE` response.
+
+---
+
+## 9. Security notes
+
+- Passwords are hashed with PHP's `PASSWORD_DEFAULT` (bcrypt/Argon2 depending on the PHP build).
+- API bearer tokens are random 256-bit values; only their SHA-256 hashes are stored.
+- Session cookies are `HttpOnly` and `SameSite=Lax`; set `SESSION_SECURE=true` behind HTTPS.
+- Session-authenticated `POST`/`PUT`/`PATCH`/`DELETE` requests require a CSRF token (`X-CSRF-Token` or `_csrf`). Bearer-token requests and the login/register endpoints are exempt.
+- Role checks run on the server for every owner/admin action; the UI is not the security boundary.
+- Prices, durations, totals and commission are calculated server-side; client-supplied amounts are ignored.
+- All SQL uses prepared statements, and all template output passes through `e()`.
+- Error responses never expose stack traces unless `APP_DEBUG=true`.
+
+### Known limitations
+- eSewa/Khalti live sandbox redirect and signature verification are pending merchant credentials.
+- No email/SMS notifications.
+- Refunds are recorded as `refunded` payment rows; automated gateway refunds are out of scope.
+- The mock gateway is for demonstration only and must be disabled in a production environment (`PAYMENT_MOCK_ENABLED=false`).
+- The project has no PHPUnit test suite yet; the Postman collection is the current automated regression suite.
+
+---
+
+## 10. Useful commands
+
+```powershell
+# Rebuild demo data (destructive)
+php database/install.php
+
+# Start the development server
+php -S 127.0.0.1:8000 -t public public/router.php
+
+# Run the API regression suite
+npx newman run postman/FutsalHub.postman_collection.json `
+  -e postman/FutsalHub-Local.postman_environment.json `
+  --reporters cli
+
+# Regenerate the Postman JSON files
+php postman/build.php
+
+# Quick API health check
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+```
+
+---
+
+## 11. Image credits
+
+The photographs in `public/assets/img/` are placeholder images used for academic demonstration and were resized for the layout. They were sourced from Wikimedia Commons. In particular, `venue-3.jpg` is a resized copy of **“Pistas de futsal del Complejo Deportivo Sur”** (CC BY-SA 4.0). The original file pages for the other placeholders were not retained during the build.
+
+Before publishing or redistributing this project, replace the placeholders with your own venue photography or verify and preserve each original file's author and licence. Image credits do not affect the assessed application code.
+
+---
+
+## 12. Academic note
+
+This repository is a student project submitted for **6CS007 Project and Professionalism**. The mock payment gateway and seeded accounts exist solely to demonstrate the workflows without live merchant credentials or real transactions.
