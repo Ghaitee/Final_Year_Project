@@ -4,33 +4,33 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\Database;
+use Illuminate\Support\Facades\DB;
 
 final class SettingRepository
 {
     public static function get(string $key, ?string $default = null): ?string
     {
-        $statement = Database::pdo()->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
-        $statement->execute([$key]);
-        $value = $statement->fetchColumn();
+        $value = DB::table('settings')->where('setting_key', $key)->value('setting_value');
 
-        return $value === false ? $default : (string) $value;
+        return $value === null ? $default : (string) $value;
     }
 
     public static function set(string $key, string $value): void
     {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
-             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+        DB::table('settings')->updateOrInsert(
+            ['setting_key' => $key],
+            ['setting_value' => $value, 'updated_at' => now()]
         );
-        $statement->execute([$key, $value]);
     }
 
+    /**
+     * @return array<string, string>
+     */
     public static function all(): array
     {
-        $statement = Database::pdo()->query('SELECT setting_key, setting_value FROM settings ORDER BY setting_key');
+        $rows = DB::select('SELECT setting_key, setting_value FROM settings ORDER BY setting_key');
 
-        return array_column($statement->fetchAll(), 'setting_value', 'setting_key');
+        return array_column(array_map(static fn (object $row): array => (array) $row, $rows), 'setting_value', 'setting_key');
     }
 
     public static function commissionRate(): float

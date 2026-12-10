@@ -4,23 +4,34 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\ApiException;
-use App\Core\Database;
-use App\Core\Validator;
+use App\Exceptions\ApiException;
 use App\Repositories\BookingRepository;
 use App\Repositories\PaymentRepository;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 final class PaymentService
 {
+    /**
+     * @param  array<string, mixed>  $user
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public static function initiate(array $user, array $data): array
     {
-        $errors = Validator::validate($data, [
-            'booking_reference' => 'required|string|max:30',
-            'gateway' => 'required|in:esewa,khalti,mock',
+        $validator = Validator::make($data, [
+            'booking_reference' => ['required', 'string', 'max:30'],
+            'gateway' => ['required', 'in:esewa,khalti,mock'],
         ]);
 
-        if ($errors !== []) {
-            throw new ApiException('VALIDATION_ERROR', 'Choose a valid payment method.', 422, $errors);
+        if ($validator->fails()) {
+            throw new ApiException(
+                'VALIDATION_ERROR',
+                'Choose a valid payment method.',
+                422,
+                $validator->errors()->toArray()
+            );
         }
 
         $booking = BookingRepository::findByReference((string) $data['booking_reference']);
@@ -41,7 +52,7 @@ final class PaymentService
             throw new ApiException('BOOKING_NOT_PAYABLE', 'This booking is no longer awaiting payment.', 409);
         }
 
-        if ($booking['expires_at'] !== null && strtotime((string) $booking['expires_at']) <= time()) {
+        if ($booking['expires_at'] !== null && CarbonImmutable::parse((string) $booking['expires_at'])->lte(now())) {
             BookingRepository::expireHolds();
             throw new ApiException('BOOKING_EXPIRED', 'The payment window has expired. Please book the slot again.', 410);
         }
@@ -49,26 +60,26 @@ final class PaymentService
         $gateway = (string) $data['gateway'];
 
         if ($gateway === 'mock') {
-            if (!(bool) config('payments.mock_enabled', true)) {
+            if (! (bool) config('payments.mock_enabled', true)) {
                 throw new ApiException('MOCK_DISABLED', 'The test gateway is disabled on this environment.', 403);
             }
         } else {
-            $credentials = config('payments.' . $gateway, []);
+            $credentials = config('payments.'.$gateway, []);
             $configured = $gateway === 'esewa'
-                ? !empty($credentials['merchant_code']) && !empty($credentials['secret_key'])
-                : !empty($credentials['public_key']) && !empty($credentials['secret_key']);
+                ? ! empty($credentials['merchant_code']) && ! empty($credentials['secret_key'])
+                : ! empty($credentials['public_key']) && ! empty($credentials['secret_key']);
 
-            if (!$configured) {
+            if (! $configured) {
                 throw new ApiException(
                     'GATEWAY_NOT_CONFIGURED',
-                    ucfirst($gateway) . ' sandbox credentials are not configured. Use the demo payment method for now.',
+                    ucfirst($gateway).' sandbox credentials are not configured. Use the demo payment method for now.',
                     503
                 );
             }
 
             throw new ApiException(
                 'GATEWAY_INTEGRATION_PENDING',
-                ucfirst($gateway) . ' credentials are present, but the live redirect flow is scheduled for the payment integration phase.',
+                ucfirst($gateway).' credentials are present, but the live redirect flow is scheduled for the payment integration phase.',
                 501
             );
         }
@@ -78,7 +89,7 @@ final class PaymentService
             'mock',
             (float) $booking['total_amount'],
             'initiated',
-            'MOCK-' . strtoupper(bin2hex(random_bytes(6))),
+            'MOCK-'.strtoupper(bin2hex(random_bytes(6))),
             json_encode(['environment' => config('app.env'), 'mode' => 'mock'])
         );
 
@@ -87,17 +98,21 @@ final class PaymentService
         return [
             'payment' => $payment,
             'gateway' => 'mock',
-            'redirect_url' => '/payment/mock/' . $paymentId,
+            'redirect_url' => '/payment/mock/'.$paymentId,
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $user
+     * @return array<string, mixed>
+     */
     public static function completeMock(array $user, int $paymentId, string $outcome): array
     {
-        if (!in_array($outcome, ['success', 'failed', 'cancelled'], true)) {
+        if (! in_array($outcome, ['success', 'failed', 'cancelled'], true)) {
             throw new ApiException('VALIDATION_ERROR', 'Outcome must be success, failed or cancelled.', 422);
         }
 
-        if (!(bool) config('payments.mock_enabled', true)) {
+        if (! (bool) config('payments.mock_enabled', true)) {
             throw new ApiException('MOCK_DISABLED', 'The test gateway is disabled on this environment.', 403);
         }
 
@@ -117,7 +132,7 @@ final class PaymentService
             return [
                 'payment' => $payment,
                 'booking' => $booking,
-                'redirect_url' => $booking !== null ? '/bookings/' . $booking['reference'] : '/dashboard',
+                'redirect_url' => $booking !== null ? '/bookings/'.$booking['reference'] : '/dashboard',
             ];
         }
 
@@ -133,7 +148,7 @@ final class PaymentService
                 $booking = BookingRepository::findById((int) $payment['booking_id']);
 
                 if ($booking !== null && $booking['status'] === 'pending') {
-                    Database::transaction(static function () use ($booking): void {
+                    DB::transaction(static function () use ($booking): void {
                         BookingRepository::deleteSlots((int) $booking['id']);
                         BookingRepository::setStatus((int) $booking['id'], 'cancelled', true);
                     });
@@ -147,27 +162,25 @@ final class PaymentService
                 'booking' => $booking,
                 'redirect_url' => $outcome === 'cancelled'
                     ? '/dashboard'
-                    : '/checkout/' . ($booking['reference'] ?? ''),
+                    : '/checkout/'.($booking['reference'] ?? ''),
             ];
         }
 
-        $result = Database::transaction(static function () use ($paymentId, $payment): array {
-            $lock = Database::pdo()->prepare(
-                'SELECT b.*, v.commission_rate AS venue_commission_rate
-                 FROM bookings b
-                 INNER JOIN venues v ON v.id = b.venue_id
-                 WHERE b.id = ?
-                 FOR UPDATE'
-            );
-            $lock->execute([(int) $payment['booking_id']]);
-            $booking = $lock->fetch();
+        $result = DB::transaction(static function () use ($paymentId, $payment): array {
+            $booking = (array) DB::table('bookings')
+                ->join('venues', 'venues.id', '=', 'bookings.venue_id')
+                ->where('bookings.id', (int) $payment['booking_id'])
+                ->select('bookings.*', 'venues.commission_rate AS venue_commission_rate')
+                ->lockForUpdate()
+                ->first();
 
-            if ($booking === false) {
+            if ($booking === []) {
                 throw new ApiException('BOOKING_NOT_FOUND', 'Booking not found.', 404);
             }
 
             if ($booking['status'] === 'confirmed') {
                 PaymentRepository::updateStatus($paymentId, 'success');
+
                 return ['booking_id' => (int) $booking['id'], 'already_confirmed' => true];
             }
 
@@ -175,7 +188,8 @@ final class PaymentService
                 throw new ApiException('BOOKING_NOT_PAYABLE', 'This booking is no longer pending.', 409);
             }
 
-            if ($booking['expires_at'] !== null && strtotime((string) $booking['expires_at']) <= time()) {
+            if ($booking['expires_at'] !== null
+                && CarbonImmutable::parse((string) $booking['expires_at'])->lte(now())) {
                 BookingRepository::deleteSlots((int) $booking['id']);
                 BookingRepository::setStatus((int) $booking['id'], 'expired');
                 PaymentRepository::updateStatus($paymentId, 'failed');
@@ -198,7 +212,7 @@ final class PaymentService
                 null,
                 json_encode([
                     'mock_outcome' => 'success',
-                    'verified_at' => date(DATE_ATOM),
+                    'verified_at' => now()->toAtomString(),
                     'amount' => (float) $booking['total_amount'],
                 ])
             );
@@ -213,7 +227,7 @@ final class PaymentService
             return ['booking_id' => (int) $booking['id'], 'already_confirmed' => false];
         });
 
-        if (!empty($result['expired'])) {
+        if (! empty($result['expired'])) {
             throw new ApiException('BOOKING_EXPIRED', 'The booking hold expired before payment was verified.', 410);
         }
 
@@ -222,7 +236,7 @@ final class PaymentService
         return [
             'payment' => PaymentRepository::find($paymentId),
             'booking' => $booking,
-            'redirect_url' => $booking !== null ? '/bookings/' . $booking['reference'] : '/dashboard',
+            'redirect_url' => $booking !== null ? '/bookings/'.$booking['reference'] : '/dashboard',
         ];
     }
 }

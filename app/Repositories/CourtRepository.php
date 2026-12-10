@@ -4,121 +4,123 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\Database;
+use Illuminate\Support\Facades\DB;
 
 final class CourtRepository
 {
     public static function find(int $id): ?array
     {
-        $statement = Database::pdo()->prepare(
+        $court = DB::selectOne(
             'SELECT c.*, v.name AS venue_name, v.slug AS venue_slug, v.owner_id,
                     v.approval_status AS venue_approval_status, v.commission_rate AS venue_commission_rate
              FROM courts c
              INNER JOIN venues v ON v.id = c.venue_id
              WHERE c.id = ?
-             LIMIT 1'
+             LIMIT 1',
+            [$id]
         );
-        $statement->execute([$id]);
-        $court = $statement->fetch();
 
-        return $court === false ? null : self::hydrate($court);
+        return $court === null ? null : self::hydrate((array) $court);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function forVenue(int $venueId): array
     {
-        $statement = Database::pdo()->prepare(
-            'SELECT * FROM courts WHERE venue_id = ? ORDER BY status = \'active\' DESC, name ASC'
+        $rows = DB::select(
+            'SELECT * FROM courts WHERE venue_id = ? ORDER BY status = \'active\' DESC, name ASC',
+            [$venueId]
         );
-        $statement->execute([$venueId]);
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function create(int $venueId, array $data): int
     {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO courts (venue_id, name, court_type, status) VALUES (?, ?, ?, ?)'
-        );
-        $statement->execute([
-            $venueId,
-            trim((string) $data['name']),
-            (string) ($data['court_type'] ?? 'indoor'),
-            (string) ($data['status'] ?? 'active'),
+        $court = \App\Models\Court::create([
+            'venue_id' => $venueId,
+            'name' => trim((string) $data['name']),
+            'court_type' => (string) ($data['court_type'] ?? 'indoor'),
+            'status' => (string) ($data['status'] ?? 'active'),
         ]);
 
-        return (int) Database::pdo()->lastInsertId();
+        return (int) $court->id;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function update(int $id, array $data): void
     {
         $allowed = ['name', 'court_type', 'status'];
-        $sets = [];
-        $values = [];
+        $values = array_intersect_key($data, array_flip($allowed));
 
-        foreach ($allowed as $field) {
-            if (array_key_exists($field, $data)) {
-                $sets[] = $field . ' = ?';
-                $values[] = $data[$field];
-            }
-        }
-
-        if ($sets === []) {
+        if ($values === []) {
             return;
         }
 
-        $values[] = $id;
-        $statement = Database::pdo()->prepare('UPDATE courts SET ' . implode(', ', $sets) . ' WHERE id = ?');
-        $statement->execute($values);
+        $values['updated_at'] = now();
+
+        DB::table('courts')->where('id', $id)->update($values);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function pricingRules(int $courtId, ?string $date = null): array
     {
-        $date ??= date('Y-m-d');
-        $statement = Database::pdo()->prepare(
+        $date ??= now()->toDateString();
+
+        $rows = DB::select(
             'SELECT id, court_id, name, start_time, end_time, hourly_rate, effective_from, effective_to, is_active
              FROM pricing_rules
              WHERE court_id = ?
                AND is_active = 1
                AND (effective_from IS NULL OR effective_from <= ?)
                AND (effective_to IS NULL OR effective_to >= ?)
-             ORDER BY start_time ASC'
+             ORDER BY start_time ASC',
+            [$courtId, $date, $date]
         );
-        $statement->execute([$courtId, $date, $date]);
 
-        return array_map([self::class, 'hydrateRule'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrateRule((array) $row), $rows);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function addPricingRule(int $courtId, array $data): int
     {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO pricing_rules (court_id, name, start_time, end_time, hourly_rate,
-                                        effective_from, effective_to, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1)'
-        );
-        $statement->execute([
-            $courtId,
-            trim((string) ($data['name'] ?? 'Standard')),
-            (string) $data['start_time'],
-            (string) $data['end_time'],
-            (float) $data['hourly_rate'],
-            $data['effective_from'] ?? null,
-            $data['effective_to'] ?? null,
+        $rule = \App\Models\PricingRule::create([
+            'court_id' => $courtId,
+            'name' => trim((string) ($data['name'] ?? 'Standard')),
+            'start_time' => (string) $data['start_time'],
+            'end_time' => (string) $data['end_time'],
+            'hourly_rate' => (float) $data['hourly_rate'],
+            'effective_from' => $data['effective_from'] ?? null,
+            'effective_to' => $data['effective_to'] ?? null,
+            'is_active' => true,
         ]);
 
-        return (int) Database::pdo()->lastInsertId();
+        return (int) $rule->id;
     }
 
     public static function belongsToOwner(int $courtId, int $ownerId): bool
     {
-        $statement = Database::pdo()->prepare(
-            'SELECT 1 FROM courts c INNER JOIN venues v ON v.id = c.venue_id
-             WHERE c.id = ? AND v.owner_id = ? LIMIT 1'
-        );
-        $statement->execute([$courtId, $ownerId]);
-
-        return $statement->fetchColumn() !== false;
+        return DB::table('courts')
+            ->join('venues', 'venues.id', '=', 'courts.venue_id')
+            ->where('courts.id', $courtId)
+            ->where('venues.owner_id', $ownerId)
+            ->exists();
     }
 
+    /**
+     * @param  array<string, mixed>  $court
+     * @return array<string, mixed>
+     */
     private static function hydrate(array $court): array
     {
         $court['id'] = (int) $court['id'];
@@ -137,6 +139,10 @@ final class CourtRepository
         return $court;
     }
 
+    /**
+     * @param  array<string, mixed>  $rule
+     * @return array<string, mixed>
+     */
     private static function hydrateRule(array $rule): array
     {
         $rule['id'] = (int) $rule['id'];

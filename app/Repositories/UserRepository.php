@@ -4,53 +4,55 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\Database;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 final class UserRepository
 {
     public static function findById(int $id): ?array
     {
-        $statement = Database::pdo()->prepare(
+        $user = DB::selectOne(
             'SELECT id, first_name, last_name, email, phone, role, status, created_at
-             FROM users WHERE id = ? LIMIT 1'
+             FROM users WHERE id = ? LIMIT 1',
+            [$id]
         );
-        $statement->execute([$id]);
-        $user = $statement->fetch();
 
-        return $user === false ? null : self::hydrate($user);
+        return $user === null ? null : self::hydrate((array) $user);
     }
 
     public static function findByEmail(string $email): ?array
     {
-        $statement = Database::pdo()->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
-        $statement->execute([mb_strtolower(trim($email))]);
-        $user = $statement->fetch();
+        $user = DB::selectOne('SELECT * FROM users WHERE email = ? LIMIT 1', [mb_strtolower(trim($email))]);
 
-        return $user === false ? null : self::hydrate($user);
+        return $user === null ? null : self::hydrate((array) $user);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function create(array $data): int
     {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO users (first_name, last_name, email, phone, password_hash, role, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        $statement->execute([
-            trim((string) $data['first_name']),
-            trim((string) $data['last_name']),
-            mb_strtolower(trim((string) $data['email'])),
-            $data['phone'] !== null && $data['phone'] !== '' ? trim((string) $data['phone']) : null,
-            (string) $data['password_hash'],
-            (string) $data['role'],
-            (string) ($data['status'] ?? 'active'),
+        $phone = $data['phone'] ?? null;
+
+        $user = User::create([
+            'first_name' => trim((string) $data['first_name']),
+            'last_name' => trim((string) $data['last_name']),
+            'email' => mb_strtolower(trim((string) $data['email'])),
+            'phone' => $phone !== null && $phone !== '' ? trim((string) $phone) : null,
+            'password' => (string) ($data['password'] ?? $data['password_hash']),
+            'role' => (string) $data['role'],
+            'status' => (string) ($data['status'] ?? 'active'),
         ]);
 
-        return (int) Database::pdo()->lastInsertId();
+        return (int) $user->id;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function all(): array
     {
-        $statement = Database::pdo()->query(
+        $rows = DB::select(
             'SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.role, u.status, u.created_at,
                     (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = u.id) AS booking_count,
                     (SELECT COUNT(*) FROM venues v WHERE v.owner_id = u.id) AS venue_count
@@ -58,25 +60,27 @@ final class UserRepository
              ORDER BY FIELD(u.role, \'admin\', \'owner\', \'customer\'), u.created_at DESC'
         );
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
     public static function updateStatus(int $id, string $status): void
     {
-        $statement = Database::pdo()->prepare('UPDATE users SET status = ? WHERE id = ?');
-        $statement->execute([$status, $id]);
+        DB::table('users')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
     }
 
+    /**
+     * @return array<string, int>
+     */
     public static function counts(): array
     {
-        $row = Database::pdo()->query(
+        $row = (array) DB::selectOne(
             'SELECT COUNT(*) AS total,
                     SUM(role = \'customer\') AS customers,
                     SUM(role = \'owner\') AS owners,
                     SUM(role = \'admin\') AS admins,
                     SUM(status = \'suspended\') AS suspended
              FROM users'
-        )->fetch();
+        );
 
         return [
             'total' => (int) ($row['total'] ?? 0),
@@ -87,6 +91,10 @@ final class UserRepository
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $user
+     * @return array<string, mixed>
+     */
     private static function hydrate(array $user): array
     {
         $user['id'] = (int) $user['id'];

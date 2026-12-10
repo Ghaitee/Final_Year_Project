@@ -1,56 +1,53 @@
 <?php
 
-declare(strict_types=1);
+use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AvailabilityController;
+use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\CustomerDashboardController;
+use App\Http\Controllers\Api\OwnerController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\SystemController;
+use App\Http\Controllers\Api\VenueController;
+use Illuminate\Support\Facades\Route;
 
-use App\Controllers\Api\AdminController;
-use App\Controllers\Api\AuthController;
-use App\Controllers\Api\AvailabilityController;
-use App\Controllers\Api\BookingController;
-use App\Controllers\Api\CustomerDashboardController;
-use App\Controllers\Api\OwnerController;
-use App\Controllers\Api\PaymentController;
-use App\Controllers\Api\SystemController;
-use App\Controllers\Api\VenueController;
+Route::get('/api/health', [SystemController::class, 'health']);
 
-/** @var App\Core\Router $router */
+Route::post('/api/auth/register', [AuthController::class, 'register']);
+Route::post('/api/auth/login', [AuthController::class, 'login']);
+Route::get('/api/auth/me', [AuthController::class, 'me']);
+Route::post('/api/auth/logout', [AuthController::class, 'logout']);
 
-$router->get('/api/health', [SystemController::class, 'health']);
+Route::get('/api/venues', [VenueController::class, 'index']);
+Route::get('/api/venues/{slug}', [VenueController::class, 'show']);
+Route::get('/api/courts/{courtId}/availability', [AvailabilityController::class, 'show']);
 
-$router->post('/api/auth/register', [AuthController::class, 'register']);
-$router->post('/api/auth/login', [AuthController::class, 'login']);
-$router->get('/api/auth/me', [AuthController::class, 'me']);
-$router->post('/api/auth/logout', [AuthController::class, 'logout']);
+Route::get('/api/customer/dashboard', [CustomerDashboardController::class, 'show']);
 
-$router->get('/api/venues', [VenueController::class, 'index']);
-$router->get('/api/venues/{slug}', [VenueController::class, 'show']);
-$router->get('/api/courts/{courtId}/availability', [AvailabilityController::class, 'show']);
+Route::get('/api/bookings', [BookingController::class, 'index']);
+Route::post('/api/bookings', [BookingController::class, 'store']);
+Route::get('/api/bookings/{reference}', [BookingController::class, 'show']);
+Route::post('/api/bookings/{reference}/cancel', [BookingController::class, 'cancel']);
 
-$router->get('/api/customer/dashboard', [CustomerDashboardController::class, 'show']);
+Route::post('/api/payments/initiate', [PaymentController::class, 'initiate']);
+Route::get('/api/payments/{id}', [PaymentController::class, 'show']);
+Route::post('/api/payments/mock/{id}/complete', [PaymentController::class, 'mockComplete']);
+Route::match(['GET', 'POST'], '/api/payments/callback/{gateway}', [PaymentController::class, 'callback']);
 
-$router->get('/api/bookings', [BookingController::class, 'index']);
-$router->post('/api/bookings', [BookingController::class, 'store']);
-$router->get('/api/bookings/{reference}', [BookingController::class, 'show']);
-$router->post('/api/bookings/{reference}/cancel', [BookingController::class, 'cancel']);
+Route::get('/api/owner/dashboard', [OwnerController::class, 'dashboard']);
+Route::get('/api/owner/venues', [OwnerController::class, 'venues']);
+Route::post('/api/owner/venues', [OwnerController::class, 'storeVenue']);
+Route::patch('/api/owner/venues/{id}', [OwnerController::class, 'updateVenue']);
+Route::post('/api/owner/venues/{venueId}/courts', [OwnerController::class, 'storeCourt']);
+Route::patch('/api/owner/courts/{id}', [OwnerController::class, 'updateCourt']);
+Route::post('/api/owner/courts/{courtId}/pricing', [OwnerController::class, 'storePricing']);
+Route::get('/api/owner/bookings', [OwnerController::class, 'bookings']);
+Route::patch('/api/owner/bookings/{id}', [OwnerController::class, 'updateBookingStatus']);
 
-$router->post('/api/payments/initiate', [PaymentController::class, 'initiate']);
-$router->get('/api/payments/{id}', [PaymentController::class, 'show']);
-$router->post('/api/payments/mock/{id}/complete', [PaymentController::class, 'mockComplete']);
-$router->match(['GET', 'POST'], '/api/payments/callback/{gateway}', [PaymentController::class, 'callback']);
-
-$router->get('/api/owner/dashboard', [OwnerController::class, 'dashboard']);
-$router->get('/api/owner/venues', [OwnerController::class, 'venues']);
-$router->post('/api/owner/venues', [OwnerController::class, 'storeVenue']);
-$router->patch('/api/owner/venues/{id}', [OwnerController::class, 'updateVenue']);
-$router->post('/api/owner/venues/{venueId}/courts', [OwnerController::class, 'storeCourt']);
-$router->patch('/api/owner/courts/{id}', [OwnerController::class, 'updateCourt']);
-$router->post('/api/owner/courts/{courtId}/pricing', [OwnerController::class, 'storePricing']);
-$router->get('/api/owner/bookings', [OwnerController::class, 'bookings']);
-$router->patch('/api/owner/bookings/{id}', [OwnerController::class, 'updateBookingStatus']);
-
-$router->get('/api/admin/dashboard', [AdminController::class, 'dashboard']);
-$router->get('/api/admin/venues', [AdminController::class, 'venues']);
-$router->patch('/api/admin/venues/{id}/approval', [AdminController::class, 'approval']);
-$router->get('/api/admin/users', [AdminController::class, 'users']);
-$router->patch('/api/admin/users/{id}/status', [AdminController::class, 'updateUserStatus']);
-$router->get('/api/admin/settings', [AdminController::class, 'settings']);
-$router->put('/api/admin/settings/commission', [AdminController::class, 'updateCommission']);
+Route::get('/api/admin/dashboard', [AdminController::class, 'dashboard']);
+Route::get('/api/admin/venues', [AdminController::class, 'venues']);
+Route::patch('/api/admin/venues/{id}/approval', [AdminController::class, 'approval']);
+Route::get('/api/admin/users', [AdminController::class, 'users']);
+Route::patch('/api/admin/users/{id}/status', [AdminController::class, 'updateUserStatus']);
+Route::get('/api/admin/settings', [AdminController::class, 'settings']);
+Route::put('/api/admin/settings/commission', [AdminController::class, 'updateCommission']);

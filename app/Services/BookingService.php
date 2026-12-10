@@ -4,41 +4,45 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\ApiException;
-use App\Core\Database;
-use App\Core\Validator;
+use App\Exceptions\ApiException;
 use App\Repositories\BookingRepository;
 use App\Repositories\CourtRepository;
 use App\Repositories\PaymentRepository;
 use App\Repositories\VenueRepository;
-use DateTimeImmutable;
-use PDOException;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 final class BookingService
 {
+    /**
+     * @return array<string, mixed>
+     */
     public static function availability(int $courtId, string $date): array
     {
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
             throw new ApiException('VALIDATION_ERROR', 'Choose a valid date.', 422, ['date' => ['Date must use YYYY-MM-DD.']]);
         }
 
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $date);
 
         if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
             throw new ApiException('VALIDATION_ERROR', 'Choose a valid date.', 422, ['date' => ['Date is invalid.']]);
         }
 
-        $today = new DateTimeImmutable('today');
-        $maxDate = $today->modify('+' . (int) config('booking.max_advance_days', 60) . ' days');
+        $today = CarbonImmutable::now()->startOfDay();
+        $maxDate = $today->addDays((int) config('booking.max_advance_days', 60));
 
-        if ($parsed < $today) {
+        if ($parsed->lt($today)) {
             throw new ApiException('DATE_IN_PAST', 'Availability cannot be checked for a past date.', 422);
         }
 
-        if ($parsed > $maxDate) {
+        if ($parsed->gt($maxDate)) {
             throw new ApiException(
                 'DATE_TOO_FAR',
-                'Bookings can be made up to ' . config('booking.max_advance_days', 60) . ' days in advance.',
+                'Bookings can be made up to '.config('booking.max_advance_days', 60).' days in advance.',
                 422
             );
         }
@@ -59,10 +63,10 @@ final class BookingService
         $slotMinutes = (int) config('booking.slot_minutes', 30);
         $held = array_fill_keys(BookingRepository::bookedSlotStarts($courtId, $date), true);
         $rules = CourtRepository::pricingRules($courtId, $date);
-        $nowMinutes = $date === date('Y-m-d') ? ((int) date('G') * 60 + (int) date('i')) : null;
+        $nowMinutes = $date === now()->toDateString() ? (now()->hour * 60 + now()->minute) : null;
         $slots = [];
 
-        if ($hours !== null && !$hours['is_closed']) {
+        if ($hours !== null && ! $hours['is_closed']) {
             $openMinutes = self::toMinutes((string) $hours['opens_at']);
             $closeMinutes = self::toMinutes((string) $hours['closes_at']);
 
@@ -117,18 +121,28 @@ final class BookingService
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $user
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public static function create(array $user, array $data): array
     {
-        $errors = Validator::validate($data, [
-            'court_id' => 'required|integer',
-            'booking_date' => 'required|date',
-            'start_time' => 'required|time',
-            'duration_minutes' => 'required|integer|in:' . implode(',', config('booking.durations', [30, 60, 90, 120, 150, 180])),
-            'notes' => 'max:500',
+        $validator = Validator::make($data, [
+            'court_id' => ['required', 'integer'],
+            'booking_date' => ['required', 'date_format:Y-m-d'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'duration_minutes' => ['required', 'integer', Rule::in(config('booking.durations', [30, 60, 90, 120, 150, 180]))],
+            'notes' => ['nullable', 'max:500'],
         ]);
 
-        if ($errors !== []) {
-            throw new ApiException('VALIDATION_ERROR', 'Some booking details are invalid.', 422, $errors);
+        if ($validator->fails()) {
+            throw new ApiException(
+                'VALIDATION_ERROR',
+                'Some booking details are invalid.',
+                422,
+                $validator->errors()->toArray()
+            );
         }
 
         $courtId = (int) $data['court_id'];
@@ -149,19 +163,19 @@ final class BookingService
             throw new ApiException('VALIDATION_ERROR', 'Bookings must be in 30-minute blocks.', 422);
         }
 
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $date);
 
         if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
             throw new ApiException('VALIDATION_ERROR', 'Choose a valid booking date.', 422);
         }
 
-        $today = new DateTimeImmutable('today');
-        $maxDate = $today->modify('+' . (int) config('booking.max_advance_days', 60) . ' days');
+        $today = CarbonImmutable::now()->startOfDay();
+        $maxDate = $today->addDays((int) config('booking.max_advance_days', 60));
 
-        if ($parsed < $today || $parsed > $maxDate) {
+        if ($parsed->lt($today) || $parsed->gt($maxDate)) {
             throw new ApiException(
                 'DATE_OUT_OF_RANGE',
-                'Bookings can be made from today up to ' . config('booking.max_advance_days', 60) . ' days ahead.',
+                'Bookings can be made from today up to '.config('booking.max_advance_days', 60).' days ahead.',
                 422
             );
         }
@@ -189,7 +203,7 @@ final class BookingService
             );
         }
 
-        if ($date === date('Y-m-d') && $startMinutes <= ((int) date('G') * 60 + (int) date('i'))) {
+        if ($date === now()->toDateString() && $startMinutes <= (now()->hour * 60 + now()->minute)) {
             throw new ApiException('SLOT_IN_PAST', 'That time has already passed. Choose a later slot.', 422);
         }
 
@@ -204,7 +218,7 @@ final class BookingService
             if ($rule === null) {
                 throw new ApiException(
                     'PRICE_NOT_CONFIGURED',
-                    'The venue has not configured a price for ' . format_time($slotStart) . '.',
+                    'The venue has not configured a price for '.format_time($slotStart).'.',
                     409
                 );
             }
@@ -216,19 +230,18 @@ final class BookingService
         $total = round(array_sum($slotPrices), 2);
         $firstRule = self::ruleForSlot($rules, $slotStarts[0]);
         $hourlyRate = $firstRule !== null ? (float) $firstRule['hourly_rate'] : round($total * 60 / $duration, 2);
-        $expiresAt = date('Y-m-d H:i:s', time() + ((int) config('booking.hold_minutes', 15) * 60));
+        $expiresAt = now()->addMinutes((int) config('booking.hold_minutes', 15))->format('Y-m-d H:i:s');
 
         BookingRepository::expireHolds();
 
         $reference = self::reference();
 
         try {
-            Database::transaction(static function () use (
+            DB::transaction(static function () use (
                 $user, $court, $date, $startTime, $endTime, $duration, $hourlyRate,
                 $total, $expiresAt, $reference, $slotStarts, $data
             ): void {
-                $lock = Database::pdo()->prepare('SELECT id FROM courts WHERE id = ? FOR UPDATE');
-                $lock->execute([(int) $court['id']]);
+                DB::table('courts')->where('id', (int) $court['id'])->lockForUpdate()->first();
 
                 $conflicts = BookingRepository::conflictingSlots((int) $court['id'], $date, $slotStarts);
 
@@ -260,8 +273,8 @@ final class BookingService
 
                 BookingRepository::insertSlots($bookingId, (int) $court['id'], $date, $slotStarts);
             });
-        } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') {
+        } catch (QueryException $exception) {
+            if ((string) $exception->getCode() === '23000') {
                 throw new ApiException(
                     'SLOT_UNAVAILABLE',
                     'One or more of those slots was just booked. Please choose another time.',
@@ -281,6 +294,10 @@ final class BookingService
         return $booking;
     }
 
+    /**
+     * @param  array<string, mixed>  $user
+     * @return array<string, mixed>
+     */
     public static function cancel(array $user, string $reference): array
     {
         $booking = BookingRepository::findByReference($reference);
@@ -293,24 +310,22 @@ final class BookingService
         $isOwner = (int) $booking['owner_id'] === (int) $user['id'];
         $isAdmin = $user['role'] === 'admin';
 
-        if (!$isCustomer && !$isOwner && !$isAdmin) {
+        if (! $isCustomer && ! $isOwner && ! $isAdmin) {
             throw new ApiException('FORBIDDEN', 'You cannot cancel this booking.', 403);
         }
 
-        if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+        if (! in_array($booking['status'], ['pending', 'confirmed'], true)) {
             throw new ApiException('BOOKING_NOT_CANCELLABLE', 'This booking can no longer be cancelled.', 409);
         }
 
-        if (!$booking['can_cancel']) {
+        if (! $booking['can_cancel']) {
             throw new ApiException('BOOKING_IN_PAST', 'Past bookings cannot be cancelled.', 409);
         }
 
-        Database::transaction(static function () use ($booking): void {
-            $lock = Database::pdo()->prepare('SELECT status FROM bookings WHERE id = ? FOR UPDATE');
-            $lock->execute([(int) $booking['id']]);
-            $status = $lock->fetchColumn();
+        DB::transaction(static function () use ($booking): void {
+            $status = DB::table('bookings')->where('id', (int) $booking['id'])->lockForUpdate()->value('status');
 
-            if (!in_array($status, ['pending', 'confirmed'], true)) {
+            if (! in_array($status, ['pending', 'confirmed'], true)) {
                 throw new ApiException('BOOKING_NOT_CANCELLABLE', 'This booking can no longer be cancelled.', 409);
             }
 
@@ -325,6 +340,10 @@ final class BookingService
         return BookingRepository::findByReference($reference) ?? $booking;
     }
 
+    /**
+     * @param  array<string, mixed>  $user
+     * @return array<string, mixed>
+     */
     public static function ownerSetStatus(array $user, int $bookingId, string $status): array
     {
         $booking = BookingRepository::findById($bookingId);
@@ -348,11 +367,11 @@ final class BookingService
         }
 
         if ($status === 'cancelled') {
-            if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+            if (! in_array($booking['status'], ['pending', 'confirmed'], true)) {
                 throw new ApiException('INVALID_STATUS', 'This booking cannot be cancelled.', 409);
             }
 
-            Database::transaction(static function () use ($booking): void {
+            DB::transaction(static function () use ($booking): void {
                 BookingRepository::deleteSlots((int) $booking['id']);
                 BookingRepository::setStatus((int) $booking['id'], 'cancelled', true);
 
@@ -367,6 +386,10 @@ final class BookingService
         throw new ApiException('INVALID_STATUS', 'Unsupported booking status.', 422);
     }
 
+    /**
+     * @param  array<string, mixed>  $booking
+     * @return array<int, array<string, mixed>>
+     */
     public static function paymentsFor(array $booking): array
     {
         return PaymentRepository::forBooking((int) $booking['id']);
@@ -374,7 +397,7 @@ final class BookingService
 
     private static function reference(): string
     {
-        return 'FB-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
+        return 'FB-'.now()->format('ymd').'-'.strtoupper(bin2hex(random_bytes(4)));
     }
 
     private static function toMinutes(string $time): int
@@ -389,6 +412,10 @@ final class BookingService
         return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
     }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $rules
+     * @return array<string, mixed>|null
+     */
     private static function ruleForSlot(array $rules, string $slotStart): ?array
     {
         $value = self::toMinutes($slotStart);

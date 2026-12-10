@@ -8,7 +8,7 @@ A web-based futsal court booking and management system built as the practical ar
 | **Programme** | BSc (Hons) Computer Science |
 | **College** | Biratnagar International College |
 | **Supervisor** | Bishal Jimee |
-| **Stack** | PHP 8, MySQL/MariaDB, HTML5, CSS3, vanilla JavaScript |
+| **Stack** | PHP 8.5, Laravel 13, MySQL/MariaDB, Blade, HTML5, CSS3, vanilla JavaScript |
 | **API testing** | Postman collection + local environment, verified with Newman |
 
 The application gives players a live availability and checkout flow, gives venue owners a management studio, and gives the platform administrator an approval and moderation console.
@@ -21,8 +21,8 @@ The current log book entry asked for three things. All three are implemented in 
 
 | Log book task | Where it lives |
 |---|---|
-| **Make templates and design for the database** | Server-rendered PHP templates in `resources/views/`, the design system in `public/assets/css/`, the MySQL schema in `database/schema.sql`, the demo data in `database/seed.sql`, and the written design in [`docs/database-design.md`](docs/database-design.md). |
-| **Initialise the backend** | PHP application core (router, request/response, auth, CSRF, validation), repositories, services, web controllers and JSON API controllers under `app/`; routes in `routes/`; front controller in `public/index.php`. |
+| **Make templates and design for the database** | Blade templates in `resources/views/`, the design system in `public/assets/css/`, the schema as Laravel migrations in `database/migrations/`, the demo data in `database/seeders/DatabaseSeeder.php`, and the written design in [`docs/database-design.md`](docs/database-design.md). |
+| **Initialise the backend** | Laravel application: routes in `routes/`, API and web controllers in `app/Http/Controllers/`, models in `app/Models/`, repositories in `app/Repositories/`, business services in `app/Services/`, middleware in `app/Http/Middleware/`. |
 | **Initialise Postman for API testing** | Importable collection and environment in `postman/`, with captured tokens/IDs, positive and negative assertions, and a documented Newman command. See [`docs/api.md`](docs/api.md). |
 
 ---
@@ -53,11 +53,12 @@ The current log book entry asked for three things. All three are implemented in 
 - Change the default commission rate; venue-specific overrides take precedence and historical bookings retain their stored rate.
 
 ### Engineering
+- Laravel 13 application with MVC structure, Eloquent models, query builder and service layer.
 - Bearer-token authentication for the JSON API; session authentication for the server-rendered pages.
-- CSRF protection for session-authenticated state changes.
-- Password hashing with `password_hash` / `password_verify`.
+- CSRF protection for session-authenticated state changes, with a custom `VerifyApiCsrf` middleware that exempts bearer clients.
+- Password hashing through Laravel's `Hash` facade (bcrypt).
 - Hashed API tokens (SHA-256) with expiry.
-- Prepared statements everywhere; output escaping in templates.
+- Prepared statements everywhere; Blade output escaping.
 - Server-calculated totals, prices, commission and net amounts.
 - Database-enforced double-booking prevention through the `booking_slots` composite primary key.
 - Structured JSON errors with validation details.
@@ -68,12 +69,11 @@ The current log book entry asked for three things. All three are implemented in 
 ## 3. Quick start
 
 ### Requirements
-- PHP **8.1+** with `pdo_mysql`, `mbstring` and `openssl` (tested on PHP 8.5.13).
+- PHP **8.2+** with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo` (tested on PHP 8.5.13).
+- Composer 2.
 - MySQL 5.7+ or MariaDB 10.4+ (tested on MariaDB 10.4.32 shipped with XAMPP).
 - A modern browser.
 - Optional: Node.js/npm for the Newman command-line API run, or the Postman desktop app.
-
-There are **no Composer or npm runtime dependencies**.
 
 ### 3.1 Start the database
 Start MySQL/MariaDB from the XAMPP control panel, or from a terminal:
@@ -92,55 +92,53 @@ username: root
 password: (empty)
 ```
 
-### 3.2 Configure the environment
-Copy `.env.example` to `.env` and adjust if your database credentials differ.
-
+### 3.2 Install dependencies and configure the environment
 ```powershell
+composer install
 Copy-Item .env.example .env
+php artisan key:generate
 ```
 
-`DB_TIMEZONE=+05:45` keeps MySQL session time aligned with `APP_TIMEZONE=Asia/Kathmandu`. Do not remove it unless you change both settings together.
+Adjust `DB_*` values in `.env` if your database credentials differ.
+
+`DB_TIMEZONE=+05:45` keeps the MySQL session time aligned with `APP_TIMEZONE=Asia/Kathmandu`. Do not remove it unless you change both settings together.
 
 ### 3.3 Install the schema and demo data
 ```powershell
-php database/install.php
+php artisan migrate --seed
 ```
 
-> **Warning:** the installer drops and recreates the `futsal_booking` database. Run it only on a development machine.
+> **Warning:** the seeder truncates the FutsalHub tables. Run it only on a development machine. Use `php artisan db:wipe` first if the database contains legacy tables from the earlier prototype.
 
-Expected output:
+Expected output ends with:
 
 ```text
-Schema created.
-Seed data inserted.
-Database 'futsal_booking' is ready.
+INFO  Seeding database.
 ```
 
 ### 3.4 Run the application
-From the project root:
-
 ```powershell
-php -S 127.0.0.1:8000 -t public public/router.php
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
 Open <http://127.0.0.1:8000>.
 
-If `php` is not on your PATH, use the XAMPP binary:
+If `php` is not on your PATH, use the Herd Lite or XAMPP binary, for example:
 
 ```powershell
-C:\xampp\php\php.exe -S 127.0.0.1:8000 -t public public/router.php
+C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
 ```
 
 ### Optional: Apache / XAMPP virtual host
-The front controller is `public/index.php`, and `public/.htaccess` contains the rewrite rules. Point a virtual host at the `public` directory and enable `mod_rewrite` and `AllowOverride All`.
+Point a virtual host at the `public` directory and enable `mod_rewrite` and `AllowOverride All`.
 
 Example `httpd-vhosts.conf` entry:
 
 ```apache
 <VirtualHost *:80>
     ServerName futsalhub.test
-    DocumentRoot "C:/Users/nayan/OneDrive/Documents/Default Project/public"
-    <Directory "C:/Users/nayan/OneDrive/Documents/Default Project/public">
+    DocumentRoot "C:/Users/nayan/OneDrive/Desktop/Default Project/public"
+    <Directory "C:/Users/nayan/OneDrive/Desktop/Default Project/public">
         AllowOverride All
         Require all granted
     </Directory>
@@ -176,7 +174,7 @@ Seed bookings use references `FB-DEMO-0001` to `FB-DEMO-0005`. `FB-DEMO-0003` is
 2. Import `postman/FutsalHub.postman_collection.json`.
 3. Import `postman/FutsalHub-Local.postman_environment.json`.
 4. Select the **FutsalHub Local** environment in the top-right environment selector.
-5. Make sure the PHP server is running on `http://127.0.0.1:8000`.
+5. Make sure the Laravel server is running on `http://127.0.0.1:8000`.
 
 ### Run
 Run the folders **in order** with the Collection Runner:
@@ -200,7 +198,7 @@ npx newman run postman/FutsalHub.postman_collection.json `
   --reporters cli
 ```
 
-The Postman run creates a throwaway player, a booking, a cancellation and a test venue. Run `php database/install.php` afterwards to restore the clean demo dataset.
+The Postman run creates a throwaway player, a booking, a cancellation and a test venue. Run `php artisan db:seed` afterwards to restore the clean demo dataset.
 
 ### Rebuilding the collection
 `postman/build.php` is the source of truth for the collection and environment. After editing it:
@@ -235,19 +233,21 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 ```text
 .
 ├── app/
-│   ├── Controllers/
-│   │   ├── Api/                  JSON API controllers
-│   │   └── Web/                  server-rendered page controllers
-│   ├── Core/                     router, auth, CSRF, database, request/response, validator, view
-│   ├── Repositories/             SQL access per aggregate
+│   ├── Exceptions/ApiException.php
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── Api/              JSON API controllers
+│   │   │   └── Web/              server-rendered page controllers
+│   │   └── Middleware/           API user resolution and API CSRF
+│   ├── Models/                   Eloquent models
+│   ├── Repositories/             query-builder access per aggregate
 │   ├── Services/                 booking, payment and commission business rules
-│   └── Support/helpers.php       shared helpers (money, dates, config, asset URLs)
-├── bootstrap/app.php             autoloader, environment, timezone, session, database
-├── config/config.php             application configuration
+│   └── Support/                  helpers, API auth and response utilities
+├── bootstrap/app.php             middleware, routing and exception configuration
+├── config/                       application, booking, payment and commission settings
 ├── database/
-│   ├── schema.sql                table definitions and constraints
-│   ├── seed.sql                  demo accounts, venues, courts, bookings and payments
-│   └── install.php               drop/recreate/seed installer
+│   ├── migrations/               table definitions and constraints
+│   └── seeders/DatabaseSeeder.php
 ├── docs/
 │   ├── api.md                    API reference
 │   └── database-design.md        data model and design rationale
@@ -256,17 +256,16 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 │   ├── FutsalHub-Local.postman_environment.json
 │   └── build.php                 regenerates the two JSON files
 ├── public/
-│   ├── index.php                 front controller
-│   ├── router.php                PHP built-in server router
-│   ├── .htaccess                 Apache rewrite rules
 │   └── assets/                   CSS, JavaScript, images, favicon
-├── resources/views/              PHP templates
+├── resources/views/              Blade templates
 ├── routes/
 │   ├── api.php                   `/api/*`
-│   └── web.php                   page routes
+│   ├── web.php                   page routes
+│   └── console.php
 ├── .env.example
-├── README.md
-└── ...
+├── artisan
+├── composer.json
+└── README.md
 ```
 
 ---
@@ -293,13 +292,13 @@ Two active bookings cannot write the same court/date/slot row, even if two reque
 
 ## 9. Security notes
 
-- Passwords are hashed with PHP's `PASSWORD_DEFAULT` (bcrypt/Argon2 depending on the PHP build).
+- Passwords are hashed with Laravel's `Hash` facade (bcrypt by default).
 - API bearer tokens are random 256-bit values; only their SHA-256 hashes are stored.
-- Session cookies are `HttpOnly` and `SameSite=Lax`; set `SESSION_SECURE=true` behind HTTPS.
+- Session cookies are `HttpOnly` and `SameSite=Lax`; set `SESSION_SECURE_COOKIE=true` behind HTTPS.
 - Session-authenticated `POST`/`PUT`/`PATCH`/`DELETE` requests require a CSRF token (`X-CSRF-Token` or `_csrf`). Bearer-token requests and the login/register endpoints are exempt.
 - Role checks run on the server for every owner/admin action; the UI is not the security boundary.
 - Prices, durations, totals and commission are calculated server-side; client-supplied amounts are ignored.
-- All SQL uses prepared statements, and all template output passes through `e()`.
+- All SQL uses prepared statements, and Blade escapes output by default.
 - Error responses never expose stack traces unless `APP_DEBUG=true`.
 
 ### Known limitations
@@ -307,7 +306,7 @@ Two active bookings cannot write the same court/date/slot row, even if two reque
 - No email/SMS notifications.
 - Refunds are recorded as `refunded` payment rows; automated gateway refunds are out of scope.
 - The mock gateway is for demonstration only and must be disabled in a production environment (`PAYMENT_MOCK_ENABLED=false`).
-- The project has no PHPUnit test suite yet; the Postman collection is the current automated regression suite.
+- The project has no PHPUnit feature suite yet; the Postman collection is the current automated regression suite.
 
 ---
 
@@ -315,10 +314,14 @@ Two active bookings cannot write the same court/date/slot row, even if two reque
 
 ```powershell
 # Rebuild demo data (destructive)
-php database/install.php
+php artisan db:seed
+
+# Rebuild schema and demo data from scratch
+php artisan db:wipe
+php artisan migrate --seed
 
 # Start the development server
-php -S 127.0.0.1:8000 -t public public/router.php
+php artisan serve --host=127.0.0.1 --port=8000
 
 # Run the API regression suite
 npx newman run postman/FutsalHub.postman_collection.json `

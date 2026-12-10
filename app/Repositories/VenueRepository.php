@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\Database;
+use App\Models\Court;
+use App\Models\OperatingHour;
+use App\Models\Venue;
+use Illuminate\Support\Facades\DB;
 
 final class VenueRepository
 {
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function publicList(string $search = '', string $city = ''): array
     {
         $sql = 'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
@@ -25,7 +31,7 @@ final class VenueRepository
 
         if ($search !== '') {
             $sql .= ' AND (v.name LIKE ? OR v.city LIKE ? OR v.address LIKE ? OR v.description LIKE ?)';
-            $like = '%' . $search . '%';
+            $like = '%'.$search.'%';
             array_push($params, $like, $like, $like, $like);
         }
 
@@ -38,16 +44,19 @@ final class VenueRepository
                             WHERE b.venue_id = v.id AND b.status IN (\'confirmed\', \'completed\')) DESC,
                            v.name ASC';
 
-        $statement = Database::pdo()->prepare($sql);
-        $statement->execute($params);
+        $rows = DB::select($sql, $params);
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function featured(int $limit = 3): array
     {
         $limit = max(1, min($limit, 12));
-        $statement = Database::pdo()->query(
+
+        $rows = DB::select(
             'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
                     (SELECT COUNT(*) FROM courts c
                      WHERE c.venue_id = v.id AND c.status = \'active\') AS court_count,
@@ -61,42 +70,44 @@ final class VenueRepository
              ORDER BY (SELECT COUNT(*) FROM bookings b
                        WHERE b.venue_id = v.id AND b.status IN (\'confirmed\', \'completed\')) DESC,
                       v.name ASC
-             LIMIT ' . $limit
+             LIMIT '.$limit
         );
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
     public static function findApprovedBySlug(string $slug): ?array
     {
-        $statement = Database::pdo()->prepare(
+        $venue = DB::selectOne(
             'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name, u.email AS owner_email
              FROM venues v
              INNER JOIN users u ON u.id = v.owner_id
              WHERE v.slug = ? AND v.approval_status = \'approved\'
-             LIMIT 1'
+             LIMIT 1',
+            [$slug]
         );
-        $statement->execute([$slug]);
-        $venue = $statement->fetch();
 
-        return $venue === false ? null : self::hydrate($venue);
+        return $venue === null ? null : self::hydrate((array) $venue);
     }
 
     public static function findById(int $id): ?array
     {
-        $statement = Database::pdo()->prepare(
+        $venue = DB::selectOne(
             'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name, u.email AS owner_email
              FROM venues v
              INNER JOIN users u ON u.id = v.owner_id
              WHERE v.id = ?
-             LIMIT 1'
+             LIMIT 1',
+            [$id]
         );
-        $statement->execute([$id]);
-        $venue = $statement->fetch();
 
-        return $venue === false ? null : self::hydrate($venue);
+        return $venue === null ? null : self::hydrate((array) $venue);
     }
 
+    /**
+     * @param  array<string, mixed>  $venue
+     * @return array<string, mixed>
+     */
     public static function details(array $venue): array
     {
         $courts = CourtRepository::forVenue((int) $venue['id']);
@@ -120,83 +131,84 @@ final class VenueRepository
         $venue['operating_hours'] = $hours;
         $venue['court_count'] = count(array_filter($courts, static fn (array $court): bool => $court['status'] === 'active'));
         $venue['min_price'] = $minPrice;
-        $venue['owner_name'] = trim(($venue['owner_first_name'] ?? '') . ' ' . ($venue['owner_last_name'] ?? ''));
+        $venue['owner_name'] = trim(($venue['owner_first_name'] ?? '').' '.($venue['owner_last_name'] ?? ''));
 
         return $venue;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function forOwner(int $ownerId): array
     {
-        $statement = Database::pdo()->prepare(
+        $rows = DB::select(
             'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name
              FROM venues v
              INNER JOIN users u ON u.id = v.owner_id
              WHERE v.owner_id = ?
-             ORDER BY FIELD(v.approval_status, \'approved\', \'pending\', \'rejected\'), v.name'
+             ORDER BY FIELD(v.approval_status, \'approved\', \'pending\', \'rejected\'), v.name',
+            [$ownerId]
         );
-        $statement->execute([$ownerId]);
-        $venues = array_map([self::class, 'hydrate'], $statement->fetchAll());
+
+        $venues = array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
 
         return array_map([self::class, 'details'], $venues);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function create(array $data): int
     {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO venues (owner_id, name, slug, description, address, city, phone, email,
-                                 cover_image_url, approval_status, commission_rate)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
-        $statement->execute([
-            (int) $data['owner_id'],
-            trim((string) $data['name']),
-            (string) $data['slug'],
-            $data['description'] !== null ? trim((string) $data['description']) : null,
-            trim((string) $data['address']),
-            trim((string) $data['city']),
-            $data['phone'] !== null && $data['phone'] !== '' ? trim((string) $data['phone']) : null,
-            $data['email'] !== null && $data['email'] !== '' ? mb_strtolower(trim((string) $data['email'])) : null,
-            $data['cover_image_url'] ?? null,
-            (string) ($data['approval_status'] ?? 'pending'),
-            $data['commission_rate'] ?? null,
+        $venue = Venue::create([
+            'owner_id' => (int) $data['owner_id'],
+            'name' => trim((string) $data['name']),
+            'slug' => (string) $data['slug'],
+            'description' => $data['description'] !== null ? trim((string) $data['description']) : null,
+            'address' => trim((string) $data['address']),
+            'city' => trim((string) $data['city']),
+            'phone' => $data['phone'] !== null && $data['phone'] !== '' ? trim((string) $data['phone']) : null,
+            'email' => $data['email'] !== null && $data['email'] !== '' ? mb_strtolower(trim((string) $data['email'])) : null,
+            'cover_image_url' => $data['cover_image_url'] ?? null,
+            'approval_status' => (string) ($data['approval_status'] ?? 'pending'),
+            'commission_rate' => $data['commission_rate'] ?? null,
         ]);
 
-        return (int) Database::pdo()->lastInsertId();
+        return (int) $venue->id;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public static function update(int $id, array $data): void
     {
         $allowed = ['name', 'slug', 'description', 'address', 'city', 'phone', 'email', 'commission_rate'];
-        $sets = [];
-        $values = [];
+        $values = array_intersect_key($data, array_flip($allowed));
 
-        foreach ($allowed as $field) {
-            if (array_key_exists($field, $data)) {
-                $sets[] = $field . ' = ?';
-                $values[] = $data[$field];
-            }
-        }
-
-        if ($sets === []) {
+        if ($values === []) {
             return;
         }
 
-        $values[] = $id;
-        $statement = Database::pdo()->prepare('UPDATE venues SET ' . implode(', ', $sets) . ' WHERE id = ?');
-        $statement->execute($values);
+        $values['updated_at'] = now();
+
+        DB::table('venues')->where('id', $id)->update($values);
     }
 
     public static function setApproval(int $id, string $status, ?string $reason = null): void
     {
-        $statement = Database::pdo()->prepare(
-            'UPDATE venues SET approval_status = ?, rejection_reason = ? WHERE id = ?'
-        );
-        $statement->execute([$status, $status === 'rejected' ? $reason : null, $id]);
+        DB::table('venues')->where('id', $id)->update([
+            'approval_status' => $status,
+            'rejection_reason' => $status === 'rejected' ? $reason : null,
+            'updated_at' => now(),
+        ]);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function pendingWithOwners(): array
     {
-        $statement = Database::pdo()->query(
+        $rows = DB::select(
             'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
                     u.email AS owner_email, u.phone AS owner_phone
              FROM venues v
@@ -205,9 +217,12 @@ final class VenueRepository
              ORDER BY v.created_at ASC'
         );
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function allWithOwners(string $status = ''): array
     {
         $sql = 'SELECT v.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
@@ -224,70 +239,78 @@ final class VenueRepository
 
         $sql .= ' ORDER BY FIELD(v.approval_status, \'pending\', \'approved\', \'rejected\'), v.created_at DESC';
 
-        $statement = Database::pdo()->prepare($sql);
-        $statement->execute($params);
+        $rows = DB::select($sql, $params);
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function operatingHours(int $venueId): array
     {
-        $statement = Database::pdo()->prepare(
-            'SELECT id, venue_id, day_of_week, opens_at, closes_at, is_closed
-             FROM operating_hours
-             WHERE venue_id = ?
-             ORDER BY day_of_week'
-        );
-        $statement->execute([$venueId]);
-        $rows = $statement->fetchAll();
+        $rows = OperatingHour::query()
+            ->where('venue_id', $venueId)
+            ->orderBy('day_of_week')
+            ->get();
 
-        return array_map(static function (array $row): array {
-            $row['id'] = (int) $row['id'];
-            $row['venue_id'] = (int) $row['venue_id'];
-            $row['day_of_week'] = (int) $row['day_of_week'];
-            $row['is_closed'] = (bool) $row['is_closed'];
-            $row['day_name'] = day_name($row['day_of_week']);
-
-            return $row;
-        }, $rows);
+        return $rows->map(static function (OperatingHour $row): array {
+            return [
+                'id' => (int) $row->id,
+                'venue_id' => (int) $row->venue_id,
+                'day_of_week' => (int) $row->day_of_week,
+                'opens_at' => $row->opens_at,
+                'closes_at' => $row->closes_at,
+                'is_closed' => (bool) $row->is_closed,
+                'day_name' => day_name((int) $row->day_of_week),
+            ];
+        })->all();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public static function hoursForDate(int $venueId, string $date): ?array
     {
         $day = (int) date('w', strtotime($date));
-        $statement = Database::pdo()->prepare(
-            'SELECT * FROM operating_hours WHERE venue_id = ? AND day_of_week = ? LIMIT 1'
-        );
-        $statement->execute([$venueId, $day]);
-        $hours = $statement->fetch();
 
-        if ($hours === false) {
+        $hours = DB::selectOne(
+            'SELECT * FROM operating_hours WHERE venue_id = ? AND day_of_week = ? LIMIT 1',
+            [$venueId, $day]
+        );
+
+        if ($hours === null) {
             return null;
         }
 
+        $hours = (array) $hours;
         $hours['is_closed'] = (bool) $hours['is_closed'];
 
         return $hours;
     }
 
+    /**
+     * @return array<int, string>
+     */
     public static function cities(): array
     {
-        $statement = Database::pdo()->query(
-            'SELECT DISTINCT city FROM venues WHERE approval_status = \'approved\' ORDER BY city'
-        );
+        $rows = DB::select('SELECT DISTINCT city FROM venues WHERE approval_status = \'approved\' ORDER BY city');
 
-        return array_column($statement->fetchAll(), 'city');
+        return array_column(array_map(static fn (object $row): array => (array) $row, $rows), 'city');
     }
 
+    /**
+     * @return array<string, int>
+     */
     public static function stats(): array
     {
-        $row = Database::pdo()->query(
+        $row = (array) DB::selectOne(
             'SELECT COUNT(*) AS total,
                     SUM(approval_status = \'approved\') AS approved,
                     SUM(approval_status = \'pending\') AS pending,
                     SUM(approval_status = \'rejected\') AS rejected
              FROM venues'
-        )->fetch();
+        );
 
         return [
             'total' => (int) ($row['total'] ?? 0),
@@ -299,10 +322,7 @@ final class VenueRepository
 
     public static function slugExists(string $slug): bool
     {
-        $statement = Database::pdo()->prepare('SELECT 1 FROM venues WHERE slug = ? LIMIT 1');
-        $statement->execute([$slug]);
-
-        return $statement->fetchColumn() !== false;
+        return DB::table('venues')->where('slug', $slug)->exists();
     }
 
     public static function uniqueSlug(string $name): string
@@ -313,13 +333,17 @@ final class VenueRepository
         $suffix = 2;
 
         while (self::slugExists($slug)) {
-            $slug = $base . '-' . $suffix;
+            $slug = $base.'-'.$suffix;
             $suffix++;
         }
 
         return $slug;
     }
 
+    /**
+     * @param  array<string, mixed>  $venue
+     * @return array<string, mixed>
+     */
     private static function hydrate(array $venue): array
     {
         $venue['id'] = (int) $venue['id'];
@@ -335,7 +359,7 @@ final class VenueRepository
         }
 
         if (isset($venue['owner_first_name'], $venue['owner_last_name'])) {
-            $venue['owner_name'] = trim($venue['owner_first_name'] . ' ' . $venue['owner_last_name']);
+            $venue['owner_name'] = trim($venue['owner_first_name'].' '.$venue['owner_last_name']);
         }
 
         return $venue;

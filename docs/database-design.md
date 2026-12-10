@@ -173,7 +173,7 @@ Stores every human account, regardless of role.
 | `first_name`, `last_name` | `VARCHAR(80)` | Required display names. |
 | `email` | `VARCHAR(190)` | Unique login identifier. `190` supports indexing with `utf8mb4`. |
 | `phone` | `VARCHAR(30)` | Optional contact number. |
-| `password_hash` | `VARCHAR(255)` | Output of `password_hash()`. Plain passwords are never stored. |
+| `password_hash` | `VARCHAR(255)` | Output of Laravel's `Hash::make()` (bcrypt). Plain passwords are never stored. |
 | `role` | `ENUM('customer','owner','admin')` | Drives dashboard routing and API authorization. |
 | `status` | `ENUM('active','pending','suspended')` | Suspended accounts cannot authenticate. |
 | `created_at`, `updated_at` | `DATETIME` | Audit timestamps. |
@@ -432,7 +432,7 @@ Because the rate is stored on the booking, changing the platform setting tomorro
 ## 6. Time zone handling
 
 - PHP uses `APP_TIMEZONE` (`Asia/Kathmandu` by default).
-- Every PDO connection issues `SET time_zone = ?` using `DB_TIMEZONE` (`+05:45`).
+- Every MySQL connection issues `SET time_zone = ?` using `DB_TIMEZONE` (`+05:45`).
 - This keeps `NOW()`, `expires_at`, token expiry, booking slots and PHP's `time()`/`strtotime()` consistent.
 - Without this, a server whose operating system is UTC would produce a 5-hour-45-minute mismatch between database and PHP timestamps.
 
@@ -454,7 +454,7 @@ Because the rate is stored on the booking, changing the platform setting tomorro
 
 ## 8. Seed data
 
-`database/seed.sql` creates a realistic demo dataset:
+`database/seeders/DatabaseSeeder.php` creates a realistic demo dataset:
 
 - 5 users: 1 admin, 2 owners, 2 customers.
 - 4 venues:
@@ -471,7 +471,7 @@ Because the rate is stored on the booking, changing the platform setting tomorro
 
 All demo passwords are `Password123!`.
 
-Pending booking `FB-DEMO-0003` is intentionally left payable so the checkout and mock gateway can be demonstrated. Re-running `php database/install.php` refreshes the hold window.
+Pending booking `FB-DEMO-0003` is intentionally left payable so the checkout and mock gateway can be demonstrated. Re-running `php artisan db:seed` refreshes the hold window.
 
 ---
 

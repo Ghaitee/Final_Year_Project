@@ -1,23 +1,29 @@
 <?php
 
-declare(strict_types=1);
+use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\PageController;
+use App\Http\Middleware\ResolveApiUser;
+use App\Http\Middleware\VerifyApiCsrf;
+use Illuminate\Support\Facades\Route;
 
-use App\Controllers\Web\DashboardController;
-use App\Controllers\Web\PageController;
+Route::get('/', [PageController::class, 'home'])->name('home');
+Route::get('/venues', [PageController::class, 'venues'])->name('venues.index');
+Route::get('/venues/{slug}', [PageController::class, 'venueShow'])->name('venues.show');
+Route::get('/login', [PageController::class, 'login'])->name('login');
+Route::get('/register', [PageController::class, 'register'])->name('register');
+Route::post('/logout', [PageController::class, 'logout'])->name('logout');
 
-/** @var App\Core\Router $router */
+Route::get('/dashboard', [DashboardController::class, 'customer'])->name('dashboard');
+Route::get('/owner/dashboard', [DashboardController::class, 'owner'])->name('owner.dashboard');
+Route::get('/admin/dashboard', [DashboardController::class, 'admin'])->name('admin.dashboard');
 
-$router->get('/', [PageController::class, 'home']);
-$router->get('/venues', [PageController::class, 'venues']);
-$router->get('/venues/{slug}', [PageController::class, 'venueShow']);
-$router->get('/login', [PageController::class, 'login']);
-$router->get('/register', [PageController::class, 'register']);
-$router->post('/logout', [PageController::class, 'logout']);
+Route::get('/checkout/{reference}', [PageController::class, 'checkout'])->name('checkout');
+Route::get('/bookings/{reference}', [PageController::class, 'bookingShow'])->name('bookings.show');
+Route::get('/payment/mock/{id}', [PageController::class, 'mockPayment'])->name('payment.mock');
 
-$router->get('/dashboard', [DashboardController::class, 'customer']);
-$router->get('/owner/dashboard', [DashboardController::class, 'owner']);
-$router->get('/admin/dashboard', [DashboardController::class, 'admin']);
-
-$router->get('/checkout/{reference}', [PageController::class, 'checkout']);
-$router->get('/bookings/{reference}', [PageController::class, 'bookingShow']);
-$router->get('/payment/mock/{id}', [PageController::class, 'mockPayment']);
+// API routes share the web middleware group so browser sessions and CSRF work.
+// The custom middleware below resolves bearer tokens, then enforces CSRF only
+// for session-authenticated API mutations.
+Route::middleware([ResolveApiUser::class, VerifyApiCsrf::class])->group(function () {
+    require __DIR__.'/api.php';
+});

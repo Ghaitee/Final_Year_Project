@@ -2,64 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Core\Csrf;
-use App\Core\Request;
+use Carbon\CarbonImmutable;
 
-if (!function_exists('config')) {
-    function config(string $key, mixed $default = null): mixed
-    {
-        $segments = explode('.', $key);
-        $value = $GLOBALS['config'] ?? [];
-
-        foreach ($segments as $segment) {
-            if (!is_array($value) || !array_key_exists($segment, $value)) {
-                return $default;
-            }
-
-            $value = $value[$segment];
-        }
-
-        return $value;
-    }
-}
-
-if (!function_exists('base_path')) {
-    function base_path(string $path = ''): string
-    {
-        return BASE_PATH . ($path !== '' ? '/' . ltrim($path, '/') : '');
-    }
-}
-
-if (!function_exists('e')) {
-    function e(mixed $value): string
-    {
-        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    }
-}
-
-if (!function_exists('url')) {
-    function url(string $path = ''): string
-    {
-        if (preg_match('#^https?://#i', $path) === 1) {
-            return $path;
-        }
-
-        return '/' . ltrim($path, '/');
-    }
-}
-
-if (!function_exists('asset')) {
-    function asset(string $path): string
-    {
-        $relative = 'assets/' . ltrim($path, '/');
-        $file = base_path('public/' . $relative);
-        $version = is_file($file) ? '?v=' . filemtime($file) : '';
-
-        return url($relative) . $version;
-    }
-}
-
-if (!function_exists('money')) {
+if (! function_exists('money')) {
     function money(float|int|string|null $amount): string
     {
         $value = (float) ($amount ?? 0);
@@ -69,50 +14,56 @@ if (!function_exists('money')) {
             $formatted = substr($formatted, 0, -3);
         }
 
-        return 'Rs ' . $formatted;
+        return 'Rs '.$formatted;
     }
 }
 
-if (!function_exists('format_date')) {
+if (! function_exists('format_date')) {
     function format_date(?string $date, string $format = 'D, j M Y'): string
     {
         if ($date === null || $date === '') {
             return '—';
         }
 
-        $timestamp = strtotime($date);
-
-        return $timestamp === false ? $date : date($format, $timestamp);
+        try {
+            return CarbonImmutable::parse($date)->format($format);
+        } catch (Throwable) {
+            return $date;
+        }
     }
 }
 
-if (!function_exists('format_time')) {
+if (! function_exists('format_time')) {
     function format_time(?string $time): string
     {
         if ($time === null || $time === '') {
             return '—';
         }
 
-        $timestamp = strtotime($time);
-
-        return $timestamp === false ? $time : date('g:i A', $timestamp);
+        try {
+            return CarbonImmutable::parse($time)->format('g:i A');
+        } catch (Throwable) {
+            return $time;
+        }
     }
 }
 
-if (!function_exists('format_datetime')) {
+if (! function_exists('format_datetime')) {
     function format_datetime(?string $datetime, string $format = 'j M Y, g:i A'): string
     {
         if ($datetime === null || $datetime === '') {
             return '—';
         }
 
-        $timestamp = strtotime($datetime);
-
-        return $timestamp === false ? $datetime : date($format, $timestamp);
+        try {
+            return CarbonImmutable::parse($datetime)->format($format);
+        } catch (Throwable) {
+            return $datetime;
+        }
     }
 }
 
-if (!function_exists('status_label')) {
+if (! function_exists('status_label')) {
     function status_label(?string $status): string
     {
         return match ($status) {
@@ -135,7 +86,7 @@ if (!function_exists('status_label')) {
     }
 }
 
-if (!function_exists('status_tone')) {
+if (! function_exists('status_tone')) {
     function status_tone(?string $status): string
     {
         return match ($status) {
@@ -147,7 +98,7 @@ if (!function_exists('status_tone')) {
     }
 }
 
-if (!function_exists('role_label')) {
+if (! function_exists('role_label')) {
     function role_label(?string $role): string
     {
         return match ($role) {
@@ -159,7 +110,7 @@ if (!function_exists('role_label')) {
     }
 }
 
-if (!function_exists('role_home')) {
+if (! function_exists('role_home')) {
     function role_home(?string $role = null): string
     {
         return match ($role) {
@@ -170,7 +121,7 @@ if (!function_exists('role_home')) {
     }
 }
 
-if (!function_exists('initials')) {
+if (! function_exists('initials')) {
     function initials(array|string|null $user): string
     {
         if ($user === null) {
@@ -184,69 +135,127 @@ if (!function_exists('initials')) {
         $first = (string) ($user['first_name'] ?? '');
         $last = (string) ($user['last_name'] ?? '');
 
-        return strtoupper(substr($first, 0, 1) . substr($last, 0, 1));
+        return strtoupper(substr($first, 0, 1).substr($last, 0, 1));
     }
 }
 
-if (!function_exists('flash')) {
-    function flash(string $type, string $message): void
-    {
-        $_SESSION['_flashes'][] = ['type' => $type, 'message' => $message];
-    }
-}
-
-if (!function_exists('flashes')) {
-    function flashes(): array
-    {
-        $messages = $_SESSION['_flashes'] ?? [];
-        unset($_SESSION['_flashes']);
-
-        return $messages;
-    }
-}
-
-if (!function_exists('csrf_field')) {
-    function csrf_field(): string
-    {
-        return '<input type="hidden" name="_csrf" value="' . e(Csrf::token()) . '">';
-    }
-}
-
-if (!function_exists('current_path')) {
-    function current_path(): string
-    {
-        return Request::path();
-    }
-}
-
-if (!function_exists('duration_label')) {
+if (! function_exists('duration_label')) {
     function duration_label(int $minutes): string
     {
         $hours = intdiv($minutes, 60);
         $remaining = $minutes % 60;
 
         if ($hours === 0) {
-            return $remaining . ' min';
+            return $remaining.' min';
         }
 
         if ($remaining === 0) {
-            return $hours . ' hr' . ($hours > 1 ? 's' : '');
+            return $hours.' hr'.($hours > 1 ? 's' : '');
         }
 
-        return $hours . ' hr ' . $remaining . ' min';
+        return $hours.' hr '.$remaining.' min';
     }
 }
 
-if (!function_exists('day_name')) {
+if (! function_exists('day_name')) {
     function day_name(int $day): string
     {
         return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][$day] ?? '';
     }
 }
 
-if (!function_exists('json_attr')) {
+if (! function_exists('json_attr')) {
     function json_attr(mixed $value): string
     {
-        return e((string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        return htmlspecialchars(
+            (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+    }
+}
+
+if (! function_exists('api_user_array')) {
+    /**
+     * Normalise an authenticated model into the flat array shape used by the API.
+     *
+     * @return array<string, mixed>|null
+     */
+    function api_user_array(?object $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $user->id,
+            'first_name' => $user->first_name,
+            'last_name' => $user->last_name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'role' => $user->role,
+            'status' => $user->status,
+            'created_at' => isset($user->created_at)
+                ? \Carbon\CarbonImmutable::parse((string) $user->created_at)->format('Y-m-d H:i:s')
+                : null,
+        ];
+    }
+}
+
+if (! function_exists('flash')) {
+    function flash(string $type, string $message): void
+    {
+        session()->push('_flashes', ['type' => $type, 'message' => $message]);
+    }
+}
+
+if (! function_exists('flashes')) {
+    /**
+     * @return array<int, array{type: string, message: string}>
+     */
+    function flashes(): array
+    {
+        return session()->pull('_flashes', []);
+    }
+}
+
+if (! function_exists('web_user')) {
+    /**
+     * @return array<string, mixed>|null
+     */
+    function web_user(): ?array
+    {
+        $user = \Illuminate\Support\Facades\Auth::user();
+
+        if ($user === null || $user->status !== 'active') {
+            return null;
+        }
+
+        return api_user_array($user);
+    }
+}
+
+if (! function_exists('require_web_user')) {
+    /**
+     * @param  array<int, string>  $roles
+     * @return array<string, mixed>
+     */
+    function require_web_user(array $roles = []): array
+    {
+        $user = web_user();
+
+        if ($user === null) {
+            $next = rawurlencode(request()->getRequestUri());
+
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                redirect('/login?next='.$next)
+            );
+        }
+
+        if ($roles !== [] && ! in_array($user['role'], $roles, true)) {
+            abort(403);
+        }
+
+        return $user;
     }
 }

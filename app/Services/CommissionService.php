@@ -15,6 +15,9 @@ final class CommissionService
         return max(0.0, min(100.0, round($rate, 2)));
     }
 
+    /**
+     * @return array<string, float>
+     */
     public static function breakdown(float $total, ?float $venueRate): array
     {
         $rate = self::rateForVenue($venueRate);

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\Database;
+use App\Models\Payment;
+use Illuminate\Support\Facades\DB;
 
 final class PaymentRepository
 {
@@ -16,26 +17,22 @@ final class PaymentRepository
         ?string $providerReference = null,
         ?string $payload = null
     ): int {
-        $statement = Database::pdo()->prepare(
-            'INSERT INTO payments (booking_id, gateway, amount, status, provider_reference, provider_payload, verified_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        $statement->execute([
-            $bookingId,
-            $gateway,
-            $amount,
-            $status,
-            $providerReference,
-            $payload,
-            $status === 'success' ? date('Y-m-d H:i:s') : null,
+        $payment = Payment::create([
+            'booking_id' => $bookingId,
+            'gateway' => $gateway,
+            'amount' => $amount,
+            'status' => $status,
+            'provider_reference' => $providerReference,
+            'provider_payload' => $payload,
+            'verified_at' => $status === 'success' ? now() : null,
         ]);
 
-        return (int) Database::pdo()->lastInsertId();
+        return (int) $payment->id;
     }
 
     public static function find(int $id): ?array
     {
-        $statement = Database::pdo()->prepare(
+        $payment = DB::selectOne(
             'SELECT p.*, b.reference AS booking_reference, b.customer_id, b.venue_id,
                     b.status AS booking_status, b.booking_date, b.start_time, b.end_time,
                     b.total_amount AS booking_total, c.name AS court_name,
@@ -47,22 +44,21 @@ final class PaymentRepository
              INNER JOIN venues v ON v.id = b.venue_id
              INNER JOIN users u ON u.id = b.customer_id
              WHERE p.id = ?
-             LIMIT 1'
+             LIMIT 1',
+            [$id]
         );
-        $statement->execute([$id]);
-        $payment = $statement->fetch();
 
-        return $payment === false ? null : self::hydrate($payment);
+        return $payment === null ? null : self::hydrate((array) $payment);
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public static function forBooking(int $bookingId): array
     {
-        $statement = Database::pdo()->prepare(
-            'SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC'
-        );
-        $statement->execute([$bookingId]);
+        $rows = DB::select('SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC', [$bookingId]);
 
-        return array_map([self::class, 'hydrate'], $statement->fetchAll());
+        return array_map(static fn (object $row): array => self::hydrate((array) $row), $rows);
     }
 
     public static function updateStatus(
@@ -71,27 +67,34 @@ final class PaymentRepository
         ?string $providerReference = null,
         ?string $payload = null
     ): void {
-        $statement = Database::pdo()->prepare(
-            'UPDATE payments
-             SET status = ?, provider_reference = COALESCE(?, provider_reference),
-                 provider_payload = COALESCE(?, provider_payload),
-                 verified_at = CASE WHEN ? = \'success\' THEN NOW() ELSE verified_at END
-             WHERE id = ?'
-        );
-        $statement->execute([$status, $providerReference, $payload, $status, $id]);
+        $values = ['status' => $status, 'updated_at' => now()];
+
+        if ($providerReference !== null) {
+            $values['provider_reference'] = $providerReference;
+        }
+
+        if ($payload !== null) {
+            $values['provider_payload'] = $payload;
+        }
+
+        if ($status === 'success') {
+            $values['verified_at'] = now();
+        }
+
+        DB::table('payments')->where('id', $id)->update($values);
     }
 
     public static function latestForBooking(int $bookingId): ?array
     {
-        $statement = Database::pdo()->prepare(
-            'SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1'
-        );
-        $statement->execute([$bookingId]);
-        $payment = $statement->fetch();
+        $payment = DB::selectOne('SELECT * FROM payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1', [$bookingId]);
 
-        return $payment === false ? null : self::hydrate($payment);
+        return $payment === null ? null : self::hydrate((array) $payment);
     }
 
+    /**
+     * @param  array<string, mixed>  $payment
+     * @return array<string, mixed>
+     */
     private static function hydrate(array $payment): array
     {
         $payment['id'] = (int) $payment['id'];

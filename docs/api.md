@@ -870,7 +870,7 @@ The suite covers health, all three logins, discovery, availability, booking crea
 
 - **CSRF:** Bearer requests skip CSRF by design. If you test with a Postman session cookie instead of a bearer token, include `X-CSRF-Token`.
 - **Cookies vs tokens:** Postman inherits cookies from prior login requests. The negative “no token” test runs after logout, so the session cookie is already destroyed. Use a fresh runner session if you reorder folders.
-- **Time:** All date/time values are interpreted in `Asia/Kathmandu` and the PDO session is set to `+05:45`.
+- **Time:** All date/time values are interpreted in `Asia/Kathmandu` and the MySQL session is set to `+05:45` by the connection configuration.
 - **Money:** Amounts are NPR decimals. Slot prices are half the hourly rate; the API returns `price` for the 30-minute slot.
 - **Rate limiting:** Not implemented; this is an academic prototype.
 - **Real gateways:** eSewa/Khalti adapters and callbacks are deliberately pending sandbox credentials. The mock gateway exists to demonstrate the verified-payment workflow safely.
