@@ -1,8 +1,8 @@
 {
     "info": {
-        "_postman_id": "6a4f5c1e-8b5e-4e9f-9d71-futsalhub2026",
-        "name": "FutsalHub API",
-        "description": "End-to-end API regression suite for the FutsalHub academic project.\n\nRun the folders in order. The collection captures bearer tokens, venue/court IDs, the availability slot, booking reference, payment ID and the test venue ID into the active environment. Use the 'FutsalHub Local' environment and start the PHP server before running.",
+        "_postman_id": "6a4f5c1e-8b5e-4e9f-9d71-maidaan2026",
+        "name": "MaiDaan API",
+        "description": "End-to-end API regression suite for the MaiDaan academic project.\n\nRun the folders in order. The collection captures bearer tokens, venue/court IDs, the availability slot, booking reference, payment ID and the test venue ID into the active environment. Use the 'MaiDaan Local' environment and start the PHP server before running.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "event": [
@@ -72,7 +72,7 @@
                         "description": "Creates a throwaway player. Uses a timestamped email so repeated runs do not collide.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"first_name\": \"Postman\",\n    \"last_name\": \"Player\",\n    \"email\": \"postman+{{$timestamp}}@futsalhub.test\",\n    \"phone\": \"9800000099\",\n    \"password\": \"Password123!\",\n    \"password_confirmation\": \"Password123!\",\n    \"role\": \"customer\"\n}",
+                            "raw": "{\n    \"first_name\": \"Postman\",\n    \"last_name\": \"Player\",\n    \"email\": \"postman+{{$timestamp}}@maidaan.test\",\n    \"phone\": \"9800000099\",\n    \"password\": \"Password123!\",\n    \"password_confirmation\": \"Password123!\",\n    \"role\": \"customer\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1047,7 +1047,7 @@
                         "description": "Creates a pending venue that the admin folder will approve.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"Postman Test Arena {{$timestamp}}\",\n    \"description\": \"Venue created by the Postman regression suite.\",\n    \"address\": \"Test Marg 12\",\n    \"city\": \"Kathmandu\",\n    \"phone\": \"9800000098\",\n    \"email\": \"postman-arena-{{$timestamp}}@futsalhub.test\"\n}",
+                            "raw": "{\n    \"name\": \"Postman Test Arena {{$timestamp}}\",\n    \"description\": \"Venue created by the Postman regression suite.\",\n    \"address\": \"Test Marg 12\",\n    \"city\": \"Kathmandu\",\n    \"phone\": \"9800000098\",\n    \"email\": \"postman-arena-{{$timestamp}}@maidaan.test\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1620,7 +1620,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "const body = pm.response.json();",
-                                    "const target = body.data.users.find((user) => user.email === 'rita@futsalhub.test');",
+                                    "const target = body.data.users.find((user) => user.email === 'rita@maidaan.test');",
                                     "",
                                     "pm.test('200 OK', () => pm.response.to.have.status(200));",
                                     "pm.test('seeded target account present', () => pm.expect(target).to.not.be.undefined);",

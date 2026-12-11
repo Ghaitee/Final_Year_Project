@@ -1,15 +1,15 @@
-# FutsalHub — Testing and Evaluation
+# MaiDaan — Testing and Evaluation
 
-**Project:** FutsalHub — Futsal Court Booking and Venue Management Platform  
-**Prepared by:** Nayan Nembang (2511204)  
-**Latest test run:** 11 December 2026  
+**Project:** MaiDaan — Futsal Court Booking and Venue Management Platform
+**Prepared by:** Nayan Nembang (2511204)
+**Latest test run:** 11 December 2026
 **Document version:** 1.0
 
 ---
 
 ## 1. Purpose and scope
 
-This document records how the FutsalHub prototype was verified against the objectives in the project proposal. It covers:
+This document records how the MaiDaan prototype was verified against the objectives in the project proposal. It covers:
 
 - functional testing of the three role journeys: customer, venue owner and platform administrator;
 - automated regression testing of the JSON API with Postman and Newman;
@@ -21,7 +21,7 @@ This document records how the FutsalHub prototype was verified against the objec
 **Out of scope**
 
 - Live eSewa/Khalti transactions. Sandbox credentials are not available; the mock gateway exercises the same booking → payment → verified → commission workflow. The real gateway adapters and callbacks are scaffolded.
-- Production-scale load testing. FutsalHub is a single-host academic prototype running on the PHP development server.
+- Production-scale load testing. MaiDaan is a single-host academic prototype running on the PHP development server.
 - A formal usability study with external participants. A heuristic review and browser inspection were performed instead, and this is noted as a limitation.
 
 ---
@@ -39,7 +39,7 @@ This document records how the FutsalHub prototype was verified against the objec
 | API runner | Newman 6.2.3 |
 | Browser | Chromium (OpenCode desktop browser) |
 | Timezone | `Asia/Kathmandu` (UTC+05:45) |
-| Demo accounts | `admin@futsalhub.test`, `owner@futsalhub.test`, `owner2@futsalhub.test`, `customer@futsalhub.test`, `rita@futsalhub.test` — password `Password123!` |
+| Demo accounts | `admin@maidaan.test`, `owner@maidaan.test`, `owner2@maidaan.test`, `customer@maidaan.test`, `rita@maidaan.test` — password `Password123!` |
 
 The database was rebuilt and seeded before the automated run. The suite itself creates additional records with unique timestamped names.
 
@@ -66,15 +66,15 @@ Test data is disposable. The seeder truncates application tables, and the Postma
 
 ### 4.1 Location and command
 
-- Collection: `postman/FutsalHub.postman_collection.json`
-- Environment: `postman/FutsalHub-Local.postman_environment.json`
+- Collection: `postman/MaiDaan.postman_collection.json`
+- Environment: `postman/MaiDaan-Local.postman_environment.json`
 - Generator: `postman/build.php`
 
 ```powershell
 php artisan db:seed --force
 
-npx --yes newman run "postman\FutsalHub.postman_collection.json" `
-  -e "postman\FutsalHub-Local.postman_environment.json" `
+npx --yes newman run "postman\MaiDaan.postman_collection.json" `
+  -e "postman\MaiDaan-Local.postman_environment.json" `
   --reporters cli --reporter-cli-no-banner
 
 php artisan db:seed --force
@@ -370,8 +370,8 @@ No functional defects were observed in the latest automated run.
 4. Run the API suite and retain the console output:
 
    ```powershell
-   npx --yes newman run "postman\FutsalHub.postman_collection.json" `
-     -e "postman\FutsalHub-Local.postman_environment.json" `
+   npx --yes newman run "postman\MaiDaan.postman_collection.json" `
+     -e "postman\MaiDaan-Local.postman_environment.json" `
      --reporters cli --reporter-cli-no-banner
    ```
 
@@ -391,8 +391,8 @@ No functional defects were observed in the latest automated run.
 
 | Evidence | Location / result |
 |---|---|
-| Postman collection | `postman/FutsalHub.postman_collection.json` |
-| Postman environment | `postman/FutsalHub-Local.postman_environment.json` |
+| Postman collection | `postman/MaiDaan.postman_collection.json` |
+| Postman environment | `postman/MaiDaan-Local.postman_environment.json` |
 | Collection generator | `postman/build.php` |
 | Latest Newman run | 49 requests, 133 assertions, 0 failures, 6.8 s |
 | API contract | `docs/api.md` |

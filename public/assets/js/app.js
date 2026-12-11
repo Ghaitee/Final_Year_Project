@@ -1,4 +1,4 @@
-/* FutsalHub — front-end behaviour
+/* MaiDaan — front-end behaviour
    Handles navigation, booking availability, checkout, payments and dashboard actions. */
 (() => {
     'use strict';

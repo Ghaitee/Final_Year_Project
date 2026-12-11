@@ -5,7 +5,7 @@
         <div class="auth-layout">
             <div class="auth-panel">
                 <div class="auth-panel__inner">
-                    <a class="auth-back" href="/">← Back to FutsalHub</a>
+                    <a class="auth-back" href="/">← Back to MaiDaan</a>
                     <span class="eyebrow eyebrow--ink"><span class="eyebrow__dot"></span> Welcome back</span>
                     <h1>Log in and get<br>back on the pitch.</h1>
                     <p class="auth-lead">Your bookings, venue dashboard and payment records are waiting.</p>
@@ -26,7 +26,7 @@
                             Log in <span>→</span>
                         </button>
 
-                        <p class="form-footnote">New to FutsalHub? <a href="/register">Create an account</a></p>
+                        <p class="form-footnote">New to MaiDaan? <a href="/register">Create an account</a></p>
                     </form>
 
                     <div class="demo-logins">
@@ -35,14 +35,14 @@
                             <small>Password: Password123!</small>
                         </div>
                         <div class="demo-logins__grid">
-                            <button type="button" data-demo-email="customer@futsalhub.test" data-demo-password="Password123!" data-demo-target="login">
-                                <strong>Player</strong><span>customer@futsalhub.test</span>
+                            <button type="button" data-demo-email="customer@maidaan.test" data-demo-password="Password123!" data-demo-target="login">
+                                <strong>Player</strong><span>customer@maidaan.test</span>
                             </button>
-                            <button type="button" data-demo-email="owner@futsalhub.test" data-demo-password="Password123!" data-demo-target="login">
-                                <strong>Venue owner</strong><span>owner@futsalhub.test</span>
+                            <button type="button" data-demo-email="owner@maidaan.test" data-demo-password="Password123!" data-demo-target="login">
+                                <strong>Venue owner</strong><span>owner@maidaan.test</span>
                             </button>
-                            <button type="button" data-demo-email="admin@futsalhub.test" data-demo-password="Password123!" data-demo-target="login">
-                                <strong>Admin</strong><span>admin@futsalhub.test</span>
+                            <button type="button" data-demo-email="admin@maidaan.test" data-demo-password="Password123!" data-demo-target="login">
+                                <strong>Admin</strong><span>admin@maidaan.test</span>
                             </button>
                         </div>
                     </div>
@@ -59,7 +59,7 @@
                         <p>“Stop chasing venue pages and phone numbers. See what's actually free and book it in one place.”</p>
                         <div class="auth-visual__person">
                             <span class="avatar avatar--sand">NN</span>
-                            <div><strong>FutsalHub player flow</strong><small>Design prototype · 2026</small></div>
+                            <div><strong>MaiDaan player flow</strong><small>Design prototype · 2026</small></div>
                         </div>
                     </div>
                     <div class="auth-visual__stats">

@@ -156,7 +156,7 @@
                         <span class="support-card__icon">i</span>
                         <h3>Need a hand?</h3>
                         <p>Payment or booking issue? Contact the platform team with your booking reference.</p>
-                        <a href="mailto:support@futsalhub.test">support@futsalhub.test</a>
+                        <a href="mailto:support@maidaan.test">support@maidaan.test</a>
                     </div>
                 </aside>
             </div>

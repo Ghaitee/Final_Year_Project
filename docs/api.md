@@ -1,9 +1,9 @@
-# FutsalHub — API Reference
+# MaiDaan — API Reference
 
 **Base URL (local):** `http://127.0.0.1:8000`  
 **Content type:** `application/json`  
 **API version:** 1 (unversioned path in this academic prototype)  
-**Postman collection:** `postman/FutsalHub.postman_collection.json`
+**Postman collection:** `postman/MaiDaan.postman_collection.json`
 
 The API is consumed by the application's own JavaScript (availability, booking, checkout and dashboard actions) and is independently testable with Postman or cURL.
 
@@ -178,7 +178,7 @@ POST /api/auth/login
 
 ```json
 {
-  "email": "customer@futsalhub.test",
+  "email": "customer@maidaan.test",
   "password": "Password123!"
 }
 ```
@@ -872,7 +872,7 @@ Range: `0–50` percent. The override applies to future payments; each booking s
 ```bash
 curl -s http://127.0.0.1:8000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"customer@futsalhub.test","password":"Password123!"}'
+  -d '{"email":"customer@maidaan.test","password":"Password123!"}'
 ```
 
 ### Check availability
@@ -905,16 +905,16 @@ curl -s http://127.0.0.1:8000/api/payments/mock/5/complete \
 
 The repository ships a complete regression suite:
 
-- `postman/FutsalHub.postman_collection.json`
-- `postman/FutsalHub-Local.postman_environment.json`
+- `postman/MaiDaan.postman_collection.json`
+- `postman/MaiDaan-Local.postman_environment.json`
 
-Import both, select **FutsalHub Local**, and run folders `00`–`05` in order. The collection captures tokens and IDs automatically.
+Import both, select **MaiDaan Local**, and run folders `00`–`05` in order. The collection captures tokens and IDs automatically.
 
 Command line:
 
 ```powershell
-npx newman run postman/FutsalHub.postman_collection.json `
-  -e postman/FutsalHub-Local.postman_environment.json `
+npx newman run postman/MaiDaan.postman_collection.json `
+  -e postman/MaiDaan-Local.postman_environment.json `
   --reporters cli
 ```
 

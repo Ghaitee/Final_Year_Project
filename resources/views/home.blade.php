@@ -119,7 +119,7 @@
                 <div class="how-copy">
                     <span class="eyebrow eyebrow--ink"><span class="eyebrow__dot"></span> No phone calls, no guesswork</span>
                     <h2>From “who's booking?”<br>to “we're on.”</h2>
-                    <p>FutsalHub replaces scattered phone calls and social-media messages with one clear booking flow. Pick a venue, choose a real open slot, pay and play.</p>
+                    <p>MaiDaan replaces scattered phone calls and social-media messages with one clear booking flow. Pick a venue, choose a real open slot, pay and play.</p>
                     <div class="how-points">
                         <div class="how-point">
                             <span class="step-number">01</span>
@@ -138,7 +138,7 @@
                 <div class="how-visual">
                     <div class="phone-mock">
                         <div class="phone-mock__top">
-                            <span class="phone-mock__brand"><span></span> FutsalHub</span>
+                            <span class="phone-mock__brand"><span></span> MaiDaan</span>
                             <span class="phone-mock__dots">•••</span>
                         </div>
                         <div class="phone-mock__heading">
@@ -227,7 +227,7 @@
                 <div class="owners-panel__copy">
                     <span class="eyebrow eyebrow--lime"><span class="eyebrow__dot"></span> For venue operators</span>
                     <h2>Your venue. Your schedule.<br>Clear earnings.</h2>
-                    <p>FutsalHub doesn't just send you bookings — it gives you a proper operations view. Publish courts and price bands, see upcoming games and track commission deductions against every paid booking.</p>
+                    <p>MaiDaan doesn't just send you bookings — it gives you a proper operations view. Publish courts and price bands, see upcoming games and track commission deductions against every paid booking.</p>
                     <div class="owners-panel__metrics">
                         <div><strong>Configurable</strong><span>Commission rate</span></div>
                         <div><strong>Per booking</strong><span>Net earnings</span></div>

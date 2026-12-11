@@ -5,9 +5,9 @@
         <div class="auth-layout auth-layout--register">
             <div class="auth-panel">
                 <div class="auth-panel__inner">
-                    <a class="auth-back" href="/">← Back to FutsalHub</a>
+                    <a class="auth-back" href="/">← Back to MaiDaan</a>
                     <span class="eyebrow eyebrow--ink"><span class="eyebrow__dot"></span> Join the network</span>
-                    <h1>Create your<br>FutsalHub account.</h1>
+                    <h1>Create your<br>MaiDaan account.</h1>
                     <p class="auth-lead">Book as a player or apply to list your venue. You can set up your details now and complete the rest later.</p>
 
                     <form class="stack-form" data-auth-form data-api="/api/auth/register" data-register-form novalidate>

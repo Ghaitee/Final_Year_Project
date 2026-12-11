@@ -55,7 +55,7 @@
 
             <div class="listing-note">
                 <div class="listing-note__icon">i</div>
-                <p><strong>Every slot is checked server-side.</strong> FutsalHub holds your selected court for 15 minutes while you pay, and confirms the booking only after payment is verified.</p>
+                <p><strong>Every slot is checked server-side.</strong> MaiDaan holds your selected court for 15 minutes while you pay, and confirms the booking only after payment is verified.</p>
             </div>
         </div>
     </section>

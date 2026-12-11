@@ -336,7 +336,7 @@
                         <h3>Good to know</h3>
                         <a href="/venues"><span>◎</span><div><strong>Public venue page</strong><small>What players see</small></div><i>→</i></a>
                         <a href="#my-venues"><span>◫</span><div><strong>Court pricing</strong><small>Add 30-minute price bands</small></div><i>→</i></a>
-                        <a href="mailto:support@futsalhub.test"><span>i</span><div><strong>Owner support</strong><small>Commission or payouts</small></div><i>→</i></a>
+                        <a href="mailto:support@maidaan.test"><span>i</span><div><strong>Owner support</strong><small>Commission or payouts</small></div><i>→</i></a>
                     </div>
                 </aside>
             </div>

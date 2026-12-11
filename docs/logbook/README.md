@@ -1,4 +1,4 @@
-# FutsalHub log book evidence
+# MaiDaan log book evidence
 
 This folder links each week's supervisor-assigned work to the implementation, tests and Git history.
 

@@ -5,8 +5,8 @@
         <div class="mock-pay">
             <div class="mock-pay__top">
                 <div class="mock-pay__brand">
-                    <span class="mock-pay__mark">F</span>
-                    <div><strong>FutsalHub Pay</strong><small>Test gateway · not a real transaction</small></div>
+                    <span class="mock-pay__mark">M</span>
+                    <div><strong>MaiDaan Pay</strong><small>Test gateway · not a real transaction</small></div>
                 </div>
                 <span class="badge badge--warn">Test mode</span>
             </div>
@@ -44,7 +44,7 @@
             </div>
 
             <div class="mock-pay__footer">
-                <span>FutsalHub academic prototype · 2026</span>
+                <span>MaiDaan academic prototype · 2026</span>
                 <a href="/checkout/{{ $booking['reference'] }}">Back to checkout</a>
             </div>
         </div>

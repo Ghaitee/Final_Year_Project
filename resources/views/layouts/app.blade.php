@@ -1,5 +1,5 @@
 @php
-    $appName = config('app.name', 'FutsalHub');
+    $appName = config('app.name', 'MaiDaan');
     $user = $user ?? null;
     $currentPath = $currentPath ?? '/';
     $flashes = $flashes ?? [];
@@ -19,7 +19,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $pageTitle }}</title>
-    <meta name="description" content="FutsalHub is a multi-venue futsal booking and management platform for players, venue owners and administrators in Nepal.">
+    <meta name="description" content="MaiDaan is a multi-venue futsal booking and management platform for players, venue owners and administrators in Nepal.">
     <meta name="theme-color" content="#10251d">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('assets/img/favicon.svg') }}" type="image/svg+xml">
@@ -37,7 +37,7 @@
                         <path d="M16 9.2V4M21.2 13l4.8-1.5M19.2 19.1l3 4.1M12.8 19.1l-3 4.1M10.8 13 6 11.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
                     </svg>
                 </span>
-                <span class="brand__word">Futsal<span>Hub</span></span>
+                <span class="brand__word">Mai<span>Daan</span></span>
             </a>
 
             <nav class="site-nav" data-site-nav aria-label="Main navigation">
@@ -118,7 +118,7 @@
                                 <path d="m16 9.2 5.2 3.8-2 6.1h-6.4l-2-6.1L16 9.2Z" fill="currentColor"/>
                             </svg>
                         </span>
-                        <span class="brand__word">Futsal<span>Hub</span></span>
+                        <span class="brand__word">Mai<span>Daan</span></span>
                     </a>
                     <p>One place to find, compare and book futsal courts across Nepal. Built as a final-year project at Biratnagar International College.</p>
                     <div class="footer-socials" aria-label="Project technologies">
@@ -147,7 +147,7 @@
                 </div>
             </div>
             <div class="site-footer__bottom">
-                <span>© {{ date('Y') }} FutsalHub. Academic software artefact.</span>
+                <span>© {{ date('Y') }} MaiDaan. Academic software artefact.</span>
                 <span>6CS007 Project and Professionalism · BSc (Hons) Computer Science</span>
             </div>
         </div>

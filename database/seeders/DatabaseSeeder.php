@@ -40,31 +40,31 @@ class DatabaseSeeder extends Seeder
             DB::table('users')->insert([
                 [
                     'id' => 1, 'first_name' => 'Platform', 'last_name' => 'Admin',
-                    'email' => 'admin@futsalhub.test', 'phone' => '9800000001',
+                    'email' => 'admin@maidaan.test', 'phone' => '9800000001',
                     'password' => $password, 'role' => 'admin', 'status' => 'active',
                     'created_at' => $now, 'updated_at' => $now,
                 ],
                 [
                     'id' => 2, 'first_name' => 'Sujal', 'last_name' => 'Shrestha',
-                    'email' => 'owner@futsalhub.test', 'phone' => '9800000002',
+                    'email' => 'owner@maidaan.test', 'phone' => '9800000002',
                     'password' => $password, 'role' => 'owner', 'status' => 'active',
                     'created_at' => $now, 'updated_at' => $now,
                 ],
                 [
                     'id' => 3, 'first_name' => 'Anisha', 'last_name' => 'Gurung',
-                    'email' => 'owner2@futsalhub.test', 'phone' => '9800000003',
+                    'email' => 'owner2@maidaan.test', 'phone' => '9800000003',
                     'password' => $password, 'role' => 'owner', 'status' => 'active',
                     'created_at' => $now, 'updated_at' => $now,
                 ],
                 [
                     'id' => 4, 'first_name' => 'Nayan', 'last_name' => 'Nembang',
-                    'email' => 'customer@futsalhub.test', 'phone' => '9800000004',
+                    'email' => 'customer@maidaan.test', 'phone' => '9800000004',
                     'password' => $password, 'role' => 'customer', 'status' => 'active',
                     'created_at' => $now, 'updated_at' => $now,
                 ],
                 [
                     'id' => 5, 'first_name' => 'Rita', 'last_name' => 'Karki',
-                    'email' => 'rita@futsalhub.test', 'phone' => '9800000005',
+                    'email' => 'rita@maidaan.test', 'phone' => '9800000005',
                     'password' => $password, 'role' => 'customer', 'status' => 'active',
                     'created_at' => $now, 'updated_at' => $now,
                 ],
@@ -72,8 +72,8 @@ class DatabaseSeeder extends Seeder
 
             DB::table('settings')->insert([
                 ['setting_key' => 'platform_commission_rate', 'setting_value' => '10.00', 'updated_at' => $now],
-                ['setting_key' => 'platform_name', 'setting_value' => 'FutsalHub', 'updated_at' => $now],
-                ['setting_key' => 'support_email', 'setting_value' => 'support@futsalhub.test', 'updated_at' => $now],
+                ['setting_key' => 'platform_name', 'setting_value' => 'MaiDaan', 'updated_at' => $now],
+                ['setting_key' => 'support_email', 'setting_value' => 'support@maidaan.test', 'updated_at' => $now],
                 ['setting_key' => 'currency', 'setting_value' => 'NPR', 'updated_at' => $now],
             ]);
 

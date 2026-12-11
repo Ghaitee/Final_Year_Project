@@ -1,4 +1,4 @@
-# FutsalHub
+# MaiDaan
 
 A web-based futsal court booking and management system built as the practical artefact for **6CS007 Project and Professionalism**.
 
@@ -110,7 +110,7 @@ Adjust `DB_*` values in `.env` if your database credentials differ.
 php artisan migrate --seed
 ```
 
-> **Warning:** the seeder truncates the FutsalHub tables. Run it only on a development machine. Use `php artisan db:wipe` first if the database contains legacy tables from the earlier prototype.
+> **Warning:** the seeder truncates the MaiDaan tables. Run it only on a development machine. Use `php artisan db:wipe` first if the database contains legacy tables from the earlier prototype.
 
 Expected output ends with:
 
@@ -138,7 +138,7 @@ Example `httpd-vhosts.conf` entry:
 
 ```apache
 <VirtualHost *:80>
-    ServerName futsalhub.test
+    ServerName maidaan.test
     DocumentRoot "C:/Users/nayan/OneDrive/Desktop/Default Project/public"
     <Directory "C:/Users/nayan/OneDrive/Desktop/Default Project/public">
         AllowOverride All
@@ -147,7 +147,7 @@ Example `httpd-vhosts.conf` entry:
 </VirtualHost>
 ```
 
-Then add `127.0.0.1 futsalhub.test` to `C:\Windows\System32\drivers\etc\hosts` and set `APP_URL=http://futsalhub.test` in `.env`.
+Then add `127.0.0.1 maidaan.test` to `C:\Windows\System32\drivers\etc\hosts` and set `APP_URL=http://maidaan.test` in `.env`.
 
 ---
 
@@ -157,11 +157,11 @@ All seeded accounts use the password **`Password123!`**.
 
 | Role | Email | Landing page |
 |---|---|---|
-| Platform admin | `admin@futsalhub.test` | `/admin/dashboard` |
-| Venue owner | `owner@futsalhub.test` | `/owner/dashboard` |
-| Venue owner (second) | `owner2@futsalhub.test` | `/owner/dashboard` |
-| Player | `customer@futsalhub.test` | `/dashboard` |
-| Player (second) | `rita@futsalhub.test` | `/dashboard` |
+| Platform admin | `admin@maidaan.test` | `/admin/dashboard` |
+| Venue owner | `owner@maidaan.test` | `/owner/dashboard` |
+| Venue owner (second) | `owner2@maidaan.test` | `/owner/dashboard` |
+| Player | `customer@maidaan.test` | `/dashboard` |
+| Player (second) | `rita@maidaan.test` | `/dashboard` |
 
 The login page includes one-click demo buttons that fill and submit these credentials.
 
@@ -173,9 +173,9 @@ Seed bookings use references `FB-DEMO-0001` to `FB-DEMO-0005`. `FB-DEMO-0003` is
 
 ### Import
 1. Open Postman → **Import**.
-2. Import `postman/FutsalHub.postman_collection.json`.
-3. Import `postman/FutsalHub-Local.postman_environment.json`.
-4. Select the **FutsalHub Local** environment in the top-right environment selector.
+2. Import `postman/MaiDaan.postman_collection.json`.
+3. Import `postman/MaiDaan-Local.postman_environment.json`.
+4. Select the **MaiDaan Local** environment in the top-right environment selector.
 5. Make sure the Laravel server is running on `http://127.0.0.1:8000`.
 
 ### Run
@@ -195,8 +195,8 @@ The collection contains **49 requests** and **133 assertions**. A clean run fini
 
 ### Command line (Newman)
 ```powershell
-npx newman run postman/FutsalHub.postman_collection.json `
-  -e postman/FutsalHub-Local.postman_environment.json `
+npx newman run postman/MaiDaan.postman_collection.json `
+  -e postman/MaiDaan-Local.postman_environment.json `
   --reporters cli
 ```
 
@@ -255,8 +255,8 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 │   ├── database-design.md        data model and design rationale
 │   └── testing.md                test evidence and evaluation
 ├── postman/
-│   ├── FutsalHub.postman_collection.json
-│   ├── FutsalHub-Local.postman_environment.json
+│   ├── MaiDaan.postman_collection.json
+│   ├── MaiDaan-Local.postman_environment.json
 │   └── build.php                 regenerates the two JSON files
 ├── public/
 │   └── assets/                   CSS, JavaScript, images, favicon
@@ -327,8 +327,8 @@ php artisan migrate --seed
 php artisan serve --host=127.0.0.1 --port=8000
 
 # Run the API regression suite
-npx newman run postman/FutsalHub.postman_collection.json `
-  -e postman/FutsalHub-Local.postman_environment.json `
+npx newman run postman/MaiDaan.postman_collection.json `
+  -e postman/MaiDaan-Local.postman_environment.json `
   --reporters cli
 
 # Regenerate the Postman JSON files

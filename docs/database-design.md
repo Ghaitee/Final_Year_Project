@@ -1,10 +1,10 @@
-# FutsalHub — Database Design
+# MaiDaan — Database Design
 
 **Student:** Nayan Nembang (2511204)  
 **Engine:** InnoDB, `utf8mb4`, tested on MariaDB 10.4 (XAMPP)  
 **Database:** `futsal_booking`
 
-This document explains the data model behind the FutsalHub booking and management system: the entities, relationships, constraints, booking/payment state machines and the design decisions that protect availability and commission records.
+This document explains the data model behind the MaiDaan booking and management system: the entities, relationships, constraints, booking/payment state machines and the design decisions that protect availability and commission records.
 
 ---
 

@@ -45,7 +45,7 @@
             <div class="venue-detail">
                 <div class="detail-block">
                     <h2>About the venue</h2>
-                    <p class="detail-lead">{!! nl2br(e($venue['description'] ?? 'A verified futsal venue on the FutsalHub network.')) !!}</p>
+                    <p class="detail-lead">{!! nl2br(e($venue['description'] ?? 'A verified futsal venue on the MaiDaan network.')) !!}</p>
                     <div class="amenity-grid">
                         <div class="amenity"><span>◈</span><div><strong>Floodlit courts</strong><small>Evening games covered</small></div></div>
                         <div class="amenity"><span>◫</span><div><strong>Changing rooms</strong><small>Get match-ready</small></div></div>

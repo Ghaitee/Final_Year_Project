@@ -148,7 +148,7 @@
                     <div class="panel booking-help">
                         <h3>Need to change something?</h3>
                         <p>Contact the venue directly for match changes. For platform issues, include your reference <strong>{{ $booking['reference'] }}</strong>.</p>
-                        <a class="text-link" href="mailto:support@futsalhub.test">Contact support →</a>
+                        <a class="text-link" href="mailto:support@maidaan.test">Contact support →</a>
                     </div>
 
                     <a class="text-link checkout-back" href="{{ role_home($user['role']) }}">← Back to dashboard</a>

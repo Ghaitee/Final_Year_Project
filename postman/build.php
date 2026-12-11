@@ -115,9 +115,9 @@ JS;
 
 $collection = [
     'info' => [
-        '_postman_id' => '6a4f5c1e-8b5e-4e9f-9d71-futsalhub2026',
-        'name' => 'FutsalHub API',
-        'description' => "End-to-end API regression suite for the FutsalHub academic project.\n\nRun the folders in order. The collection captures bearer tokens, venue/court IDs, the availability slot, booking reference, payment ID and the test venue ID into the active environment. Use the 'FutsalHub Local' environment and start the PHP server before running.",
+        '_postman_id' => '6a4f5c1e-8b5e-4e9f-9d71-maidaan2026',
+        'name' => 'MaiDaan API',
+        'description' => "End-to-end API regression suite for the MaiDaan academic project.\n\nRun the folders in order. The collection captures bearer tokens, venue/court IDs, the availability slot, booking reference, payment ID and the test venue ID into the active environment. Use the 'MaiDaan Local' environment and start the PHP server before running.",
         'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     ],
     'event' => [
@@ -163,7 +163,7 @@ JS
 {
     "first_name": "Postman",
     "last_name": "Player",
-    "email": "postman+{{$timestamp}}@futsalhub.test",
+    "email": "postman+{{$timestamp}}@maidaan.test",
     "phone": "9800000099",
     "password": "Password123!",
     "password_confirmation": "Password123!",
@@ -612,7 +612,7 @@ JS
     "address": "Test Marg 12",
     "city": "Kathmandu",
     "phone": "9800000098",
-    "email": "postman-arena-{{$timestamp}}@futsalhub.test"
+    "email": "postman-arena-{{$timestamp}}@maidaan.test"
 }
 JSON,
                     <<<'JS'
@@ -886,7 +886,7 @@ JS
                     null,
                     <<<'JS'
 const body = pm.response.json();
-const target = body.data.users.find((user) => user.email === 'rita@futsalhub.test');
+const target = body.data.users.find((user) => user.email === 'rita@maidaan.test');
 
 pm.test('200 OK', () => pm.response.to.have.status(200));
 pm.test('seeded target account present', () => pm.expect(target).to.not.be.undefined);
@@ -1048,15 +1048,15 @@ JS,
 ];
 
 $environment = [
-    'id' => 'futsalhub-local-environment',
-    'name' => 'FutsalHub Local',
+    'id' => 'maidaan-local-environment',
+    'name' => 'MaiDaan Local',
     'values' => [
         ['key' => 'baseUrl', 'value' => 'http://127.0.0.1:8000', 'type' => 'default', 'enabled' => true],
-        ['key' => 'customerEmail', 'value' => 'customer@futsalhub.test', 'type' => 'default', 'enabled' => true],
+        ['key' => 'customerEmail', 'value' => 'customer@maidaan.test', 'type' => 'default', 'enabled' => true],
         ['key' => 'customerPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
-        ['key' => 'ownerEmail', 'value' => 'owner@futsalhub.test', 'type' => 'default', 'enabled' => true],
+        ['key' => 'ownerEmail', 'value' => 'owner@maidaan.test', 'type' => 'default', 'enabled' => true],
         ['key' => 'ownerPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
-        ['key' => 'adminEmail', 'value' => 'admin@futsalhub.test', 'type' => 'default', 'enabled' => true],
+        ['key' => 'adminEmail', 'value' => 'admin@maidaan.test', 'type' => 'default', 'enabled' => true],
         ['key' => 'adminPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
         ['key' => 'customerToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
         ['key' => 'ownerToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
@@ -1085,12 +1085,12 @@ $environment = [
     ],
     '_postman_variable_scope' => 'environment',
     '_postman_exported_at' => gmdate('Y-m-d\TH:i:s.v\Z'),
-    '_postman_exported_using' => 'FutsalHub build script',
+    '_postman_exported_using' => 'MaiDaan build script',
 ];
 
 $directory = __DIR__;
-$collectionPath = $directory . '/FutsalHub.postman_collection.json';
-$environmentPath = $directory . '/FutsalHub-Local.postman_environment.json';
+$collectionPath = $directory . '/MaiDaan.postman_collection.json';
+$environmentPath = $directory . '/MaiDaan-Local.postman_environment.json';
 
 file_put_contents(
     $collectionPath,

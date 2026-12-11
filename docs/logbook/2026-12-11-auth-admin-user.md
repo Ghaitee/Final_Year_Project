@@ -4,7 +4,7 @@
 
 **Supervisor-assigned modules:** authentication, platform administration, customer (user) journey
 
-**Project:** FutsalHub — Laravel 13, MariaDB, Blade, vanilla JavaScript
+**Project:** MaiDaan — Laravel 13, MariaDB, Blade, vanilla JavaScript
 
 ---
 
@@ -171,8 +171,8 @@ Command:
 ```powershell
 php artisan db:seed --force
 
-npx --yes newman run "postman\FutsalHub.postman_collection.json" `
-  -e "postman\FutsalHub-Local.postman_environment.json" `
+npx --yes newman run "postman\MaiDaan.postman_collection.json" `
+  -e "postman\MaiDaan-Local.postman_environment.json" `
   --reporters cli --reporter-cli-no-banner
 
 php artisan db:seed --force
@@ -212,9 +212,9 @@ The full breakdown, requirement traceability, usability checklist and performanc
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@futsalhub.test` | `Password123!` |
-| Owner | `owner@futsalhub.test` | `Password123!` |
-| Customer | `customer@futsalhub.test` | `Password123!` |
+| Admin | `admin@maidaan.test` | `Password123!` |
+| Owner | `owner@maidaan.test` | `Password123!` |
+| Customer | `customer@maidaan.test` | `Password123!` |
 
 ---
 
@@ -238,7 +238,7 @@ Recommended captures:
 
 Project history at the time of this entry:
 
-- `9e5b8c5` — baseline custom-PHP FutsalHub prototype
+- `9e5b8c5` — baseline custom-PHP MaiDaan prototype
 - `48da35b` — Laravel 13 migration
 - `2f724f3` — owner schedule editing, venue commission controls and test report
 
