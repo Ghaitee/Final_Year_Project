@@ -182,7 +182,7 @@ final class VenueRepository
      */
     public static function update(int $id, array $data): void
     {
-        $allowed = ['name', 'slug', 'description', 'address', 'city', 'phone', 'email', 'commission_rate'];
+        $allowed = ['name', 'slug', 'description', 'address', 'city', 'phone', 'email', 'cover_image_url', 'commission_rate'];
         $values = array_intersect_key($data, array_flip($allowed));
 
         if ($values === []) {
@@ -265,6 +265,30 @@ final class VenueRepository
                 'day_name' => day_name((int) $row->day_of_week),
             ];
         })->all();
+    }
+
+    /**
+     * Insert or update the seven weekly opening-hour rows for a venue.
+     *
+     * @param  array<int, array<string, mixed>>  $hours
+     */
+    public static function saveOperatingHours(int $venueId, array $hours): void
+    {
+        DB::transaction(static function () use ($venueId, $hours): void {
+            foreach ($hours as $row) {
+                OperatingHour::updateOrCreate(
+                    [
+                        'venue_id' => $venueId,
+                        'day_of_week' => (int) $row['day_of_week'],
+                    ],
+                    [
+                        'opens_at' => (string) $row['opens_at'],
+                        'closes_at' => (string) $row['closes_at'],
+                        'is_closed' => (bool) ($row['is_closed'] ?? false),
+                    ]
+                );
+            }
+        });
     }
 
     /**

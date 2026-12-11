@@ -87,7 +87,7 @@
                         </div>
                         <div class="table-wrap">
                             <table class="data-table">
-                                <thead><tr><th>Venue</th><th>Status</th><th class="align-right">Bookings</th><th class="align-right">Gross</th><th class="align-right">Commission</th></tr></thead>
+                                <thead><tr><th>Venue</th><th>Status</th><th class="align-right">Bookings</th><th class="align-right">Gross</th><th class="align-right">Commission</th><th class="align-right">Rate</th></tr></thead>
                                 <tbody>
                                     @foreach ($venuePerformance as $venue)
                                         <tr>
@@ -96,11 +96,19 @@
                                             <td class="align-right">{{ (int) $venue['booking_count'] }}</td>
                                             <td class="align-right">{{ money($venue['gross_value']) }}</td>
                                             <td class="align-right">{{ money($venue['commission']) }}</td>
+                                            <td class="align-right">
+                                                <form class="table-inline-form" data-api="/api/admin/venues/{{ (int) $venue['id'] }}/commission" data-method="PUT" data-reload="1"
+                                                      title="Leave blank to use the platform default of {{ number_format($commissionRate, 2) }}%">
+                                                    <input type="number" name="commission_rate" value="{{ $venue['commission_rate'] !== null ? number_format((float) $venue['commission_rate'], 2, '.', '') : '' }}" placeholder="{{ number_format($commissionRate, 2, '.', '') }}" min="0" max="50" step="0.25" aria-label="Commission rate for {{ $venue['name'] }}">
+                                                    <button class="btn btn--ghost btn--xs" type="submit">Set</button>
+                                                </form>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
+                        <p class="form-hint">A blank venue rate uses the platform default ({{ number_format($commissionRate, 2) }}%). Historical bookings keep the rate stored when payment was confirmed.</p>
                     </div>
 
                     <div class="panel" id="users">

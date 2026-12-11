@@ -145,7 +145,23 @@
         const data = {};
         new FormData(form).forEach((value, key) => {
             if (key === '_csrf') return;
-            data[key] = typeof value === 'string' ? value.trim() : value;
+            const clean = typeof value === 'string' ? value.trim() : value;
+            const parts = key.replace(/\]/g, '').split('[');
+
+            if (parts.length === 1) {
+                data[key] = clean;
+                return;
+            }
+
+            let cursor = data;
+            for (let index = 0; index < parts.length - 1; index += 1) {
+                const part = parts[index];
+                if (typeof cursor[part] !== 'object' || cursor[part] === null) {
+                    cursor[part] = {};
+                }
+                cursor = cursor[part];
+            }
+            cursor[parts[parts.length - 1]] = clean;
         });
         return data;
     }

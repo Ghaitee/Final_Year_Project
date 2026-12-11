@@ -40,8 +40,10 @@ The current log book entry asked for three things. All three are implemented in 
 
 ### Venue owners
 - Owner dashboard with net earnings, gross booking value, commission paid and upcoming bookings.
-- Manage a portfolio of venues (create new venues for admin approval, edit details).
-- Add courts and 30-minute pricing rules.
+- Manage a portfolio of venues (create new venues for admin approval, edit details and cover image).
+- Add and edit courts, including type and active/inactive status.
+- Add and edit 30-minute pricing rules.
+- Edit the seven-day opening-hours schedule; closed days produce no availability.
 - See bookings across all owned venues.
 - Mark confirmed bookings as completed or cancel them (with commission reversal).
 
@@ -50,7 +52,7 @@ The current log book entry asked for three things. All three are implemented in 
 - Approve or reject venue applications with a rejection reason.
 - Inspect venue performance and recent bookings.
 - Suspend/reactivate non-admin accounts.
-- Change the default commission rate; venue-specific overrides take precedence and historical bookings retain their stored rate.
+- Change the default commission rate and set or clear a per-venue override; venue-specific rates take precedence and historical bookings retain their stored rate.
 
 ### Engineering
 - Laravel 13 application with MVC structure, Eloquent models, query builder and service layer.
@@ -189,7 +191,7 @@ Run the folders **in order** with the Collection Runner:
 The collection writes these values into the active environment as it runs: bearer tokens, venue slug, court ID, booking date, availability slots, booking reference/ID, payment ID, owner venue/court IDs, and the admin moderation target.
 
 ### Expected result
-The collection contains **44 requests** and **117 assertions**. A clean run finishes with **0 failures**.
+The collection contains **49 requests** and **133 assertions**. A clean run finishes with **0 failures**. See [`docs/testing.md`](docs/testing.md) for the latest run, requirement traceability and the usability/performance checklist.
 
 ### Command line (Newman)
 ```powershell
@@ -198,7 +200,7 @@ npx newman run postman/FutsalHub.postman_collection.json `
   --reporters cli
 ```
 
-The Postman run creates a throwaway player, a booking, a cancellation and a test venue. Run `php artisan db:seed` afterwards to restore the clean demo dataset.
+The Postman run creates a throwaway player, a booking, a cancellation and a test venue, and exercises venue/court/pricing edits, opening hours and per-venue commission overrides. Run `php artisan db:seed` afterwards to restore the clean demo dataset.
 
 ### Rebuilding the collection
 `postman/build.php` is the source of truth for the collection and environment. After editing it:
@@ -250,7 +252,8 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 │   └── seeders/DatabaseSeeder.php
 ├── docs/
 │   ├── api.md                    API reference
-│   └── database-design.md        data model and design rationale
+│   ├── database-design.md        data model and design rationale
+│   └── testing.md                test evidence and evaluation
 ├── postman/
 │   ├── FutsalHub.postman_collection.json
 │   ├── FutsalHub-Local.postman_environment.json

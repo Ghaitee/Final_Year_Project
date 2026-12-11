@@ -118,6 +118,36 @@ final class CourtRepository
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public static function findPricingRule(int $courtId, int $ruleId): ?array
+    {
+        $rule = DB::selectOne(
+            'SELECT * FROM pricing_rules WHERE id = ? AND court_id = ? LIMIT 1',
+            [$ruleId, $courtId]
+        );
+
+        return $rule === null ? null : self::hydrateRule((array) $rule);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public static function updatePricingRule(int $courtId, int $ruleId, array $data): void
+    {
+        DB::table('pricing_rules')
+            ->where('id', $ruleId)
+            ->where('court_id', $courtId)
+            ->update([
+                'name' => trim((string) $data['name']),
+                'start_time' => (string) $data['start_time'],
+                'end_time' => (string) $data['end_time'],
+                'hourly_rate' => (float) $data['hourly_rate'],
+                'updated_at' => now(),
+            ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $court
      * @return array<string, mixed>
      */

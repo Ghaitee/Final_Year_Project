@@ -1115,6 +1115,49 @@
                     ]
                 },
                 {
+                    "name": "Set opening hours",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues/{{newVenueId}}/hours",
+                        "description": "Writes all seven weekly opening-hour rows, with Monday closed.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"hours\": [\n        {\"day_of_week\": 0, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0},\n        {\"day_of_week\": 1, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 1},\n        {\"day_of_week\": 2, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0},\n        {\"day_of_week\": 3, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0},\n        {\"day_of_week\": 4, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0},\n        {\"day_of_week\": 5, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0},\n        {\"day_of_week\": 6, \"opens_at\": \"06:00\", \"closes_at\": \"23:00\", \"is_closed\": 0}\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const monday = body.data.operating_hours.find((day) => Number(day.day_of_week) === 1);",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('seven days saved', () => pm.expect(body.data.operating_hours).to.be.an('array').with.lengthOf(7));",
+                                    "pm.test('closed day stored', () => pm.expect(monday.is_closed).to.be.true);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Add court",
                     "request": {
                         "method": "POST",
@@ -1192,7 +1235,93 @@
                                     "const body = pm.response.json();",
                                     "",
                                     "pm.test('201 Created', () => pm.response.to.have.status(201));",
-                                    "pm.test('hourly rate echoed', () => pm.expect(Number(body.data.pricing_rule.hourly_rate)).to.eql(1500));"
+                                    "pm.test('hourly rate echoed', () => pm.expect(Number(body.data.pricing_rule.hourly_rate)).to.eql(1500));",
+                                    "",
+                                    "pm.environment.set('newPricingId', String(body.data.pricing_rule.id));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update court",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/courts/{{newCourtId}}",
+                        "description": "Renames the new court and switches it outdoors.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Postman Court Renamed\",\n    \"court_type\": \"outdoor\",\n    \"status\": \"active\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('court renamed', () => pm.expect(body.data.court.name).to.eql('Postman Court Renamed'));",
+                                    "pm.test('court type updated', () => pm.expect(body.data.court.court_type).to.eql('outdoor'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update pricing rule",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/courts/{{newCourtId}}/pricing/{{newPricingId}}",
+                        "description": "Moves the price band to the evening and confirms the new rate.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Postman Peak\",\n    \"start_time\": \"17:00\",\n    \"end_time\": \"23:00\",\n    \"hourly_rate\": 1800\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('price band renamed', () => pm.expect(body.data.pricing_rule.name).to.eql('Postman Peak'));",
+                                    "pm.test('hourly rate updated', () => pm.expect(Number(body.data.pricing_rule.hourly_rate)).to.eql(1800));"
                                 ]
                             }
                         }
@@ -1381,6 +1510,91 @@
                                     "pm.test('200 OK', () => pm.response.to.have.status(200));",
                                     "pm.test('venue approved', () => pm.expect(body.data.venue.approval_status).to.eql('approved'));",
                                     "pm.test('rejection reason cleared', () => pm.expect(body.data.venue.rejection_reason).to.be.null);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Set venue commission override",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/admin/venues/{{newVenueId}}/commission",
+                        "description": "Overrides the platform default with a venue-specific rate.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"commission_rate\": 12.5\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('override returned', () => pm.expect(body.data.commission_rate).to.eql(12.5));",
+                                    "pm.test('venue stores override', () => pm.expect(Number(body.data.venue.commission_rate)).to.eql(12.5));",
+                                    "pm.test('platform default unchanged', () => pm.expect(body.data.default_rate).to.eql(10));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reset venue commission override",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/admin/venues/{{newVenueId}}/commission",
+                        "description": "Clears the override so the venue falls back to the platform default.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"commission_rate\": null\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('override cleared', () => pm.expect(body.data.commission_rate).to.be.null);",
+                                    "pm.test('venue falls back to default', () => pm.expect(body.data.venue.commission_rate).to.be.null);"
                                 ]
                             }
                         }

@@ -105,14 +105,17 @@ Role checks are enforced on the server. A role failure returns `403 FORBIDDEN`.
 | `GET` | `/api/owner/venues` | Owner | List owned venues with courts and pricing. |
 | `POST` | `/api/owner/venues` | Owner | Submit a new venue for approval. |
 | `PATCH` | `/api/owner/venues/{id}` | Owner | Update an owned venue. |
+| `PUT` | `/api/owner/venues/{id}/hours` | Owner | Replace the seven weekly opening-hour rows. |
 | `POST` | `/api/owner/venues/{venueId}/courts` | Owner | Add a court. |
 | `PATCH` | `/api/owner/courts/{id}` | Owner | Update a court. |
 | `POST` | `/api/owner/courts/{courtId}/pricing` | Owner | Add a pricing band. |
+| `PATCH` | `/api/owner/courts/{courtId}/pricing/{ruleId}` | Owner | Update a pricing band. |
 | `GET` | `/api/owner/bookings` | Owner | Owner bookings. Optional `?status=`. |
 | `PATCH` | `/api/owner/bookings/{id}` | Owner / admin | Mark completed or cancel. |
 | `GET` | `/api/admin/dashboard` | Admin | Platform stats and queues. |
 | `GET` | `/api/admin/venues` | Admin | Venue list. Optional `?status=pending|approved|rejected`. |
 | `PATCH` | `/api/admin/venues/{id}/approval` | Admin | Approve or reject a venue. |
+| `PUT` | `/api/admin/venues/{id}/commission` | Admin | Set or clear a venue-specific commission rate. |
 | `GET` | `/api/admin/users` | Admin | All accounts. |
 | `PATCH` | `/api/admin/users/{id}/status` | Admin | Suspend or reactivate an account. |
 | `GET` | `/api/admin/settings` | Admin | Read platform settings. |
@@ -626,7 +629,7 @@ The venue is created with `approval_status = "pending"`. Only an admin can appro
 PATCH /api/owner/venues/5
 ```
 
-Any subset of `name`, `description`, `address`, `city`, `phone`, `email`. Changing the name regenerates the slug. Success `200` returns the updated venue.
+Any subset of `name`, `description`, `address`, `city`, `phone`, `email`, `cover_image_url`. Changing the name regenerates the slug. Send an empty string or `null` to clear the optional fields. Success `200` returns the updated venue with courts and operating hours.
 
 ### 8.5 Add court
 
@@ -669,7 +672,46 @@ POST /api/owner/courts/6/pricing
 
 Optional `effective_from` / `effective_to` dates. The 30-minute slot price is `hourly_rate / 2`. Success `201`.
 
-### 8.8 Owner bookings
+### 8.8 Update pricing rule
+
+```http
+PATCH /api/owner/courts/6/pricing/10
+```
+
+```json
+{
+  "name": "Evening peak",
+  "start_time": "17:00",
+  "end_time": "23:00",
+  "hourly_rate": 1800
+}
+```
+
+All four fields are required; the end time must be after the start time. Existing bookings keep the price calculated when the hold was created. Success `200` returns `{ "pricing_rule": {...} }`.
+
+### 8.9 Operating hours
+
+```http
+PUT /api/owner/venues/5/hours
+```
+
+```json
+{
+  "hours": [
+    { "day_of_week": 0, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 },
+    { "day_of_week": 1, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 1 },
+    { "day_of_week": 2, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 },
+    { "day_of_week": 3, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 },
+    { "day_of_week": 4, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 },
+    { "day_of_week": 5, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 },
+    { "day_of_week": 6, "opens_at": "06:00", "closes_at": "23:00", "is_closed": 0 }
+  ]
+}
+```
+
+All seven days must be supplied exactly once (`0 = Sunday`). Closing time must be after opening time on open days. Availability generation uses these rows, so a closed day produces no slots. Success `200` returns the saved `operating_hours`.
+
+### 8.10 Owner bookings
 
 ```http
 GET /api/owner/bookings
@@ -678,7 +720,7 @@ GET /api/owner/bookings?status=confirmed
 
 Allowed statuses: `pending`, `confirmed`, `completed`, `cancelled`, `expired`.
 
-### 8.9 Update booking status
+### 8.11 Update booking status
 
 ```http
 PATCH /api/owner/bookings/6
@@ -773,6 +815,28 @@ PUT /api/admin/settings/commission
 
 Range: `0–50` percent. The response includes a note that venue-specific rates override the default and historical bookings keep their stored rate.
 
+### 9.8 Per-venue commission override
+
+```http
+PUT /api/admin/venues/5/commission
+```
+
+```json
+{
+  "commission_rate": 12.5
+}
+```
+
+Sets a venue-specific rate that overrides the platform default. Send `null` or an empty string to clear the override and fall back to the default:
+
+```json
+{
+  "commission_rate": null
+}
+```
+
+Range: `0–50` percent. The override applies to future payments; each booking stores its own `commission_rate` and `commission_amount` at payment time, so historical totals never change. Success `200` returns the updated `venue`, the effective `commission_rate` (or `null` when cleared) and the platform `default_rate`.
+
 ---
 
 ## 10. Common error codes
@@ -857,12 +921,12 @@ npx newman run postman/FutsalHub.postman_collection.json `
 Expected clean run:
 
 ```text
-requests: 44
-assertions: 117
+requests: 49
+assertions: 133
 failures: 0
 ```
 
-The suite covers health, all three logins, discovery, availability, booking creation, mock payment success, cancellation, double-booking rejection, owner venue/court/pricing management, admin approval/moderation/settings, and negative role/authentication checks.
+The suite covers health, all three logins, discovery, availability, booking creation, mock payment success, cancellation, double-booking rejection, owner venue/court/pricing/opening-hours management, admin approval/moderation/settings and per-venue commission overrides, and negative role/authentication checks.
 
 ---
 

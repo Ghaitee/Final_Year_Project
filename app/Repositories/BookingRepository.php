@@ -290,13 +290,13 @@ final class BookingRepository
     public static function venuePerformance(): array
     {
         $rows = DB::select(
-            'SELECT v.id, v.name, v.city, v.approval_status,
+            'SELECT v.id, v.name, v.city, v.approval_status, v.commission_rate,
                     COUNT(b.id) AS booking_count,
                     COALESCE(SUM(CASE WHEN b.status IN (\'confirmed\', \'completed\') THEN b.total_amount ELSE 0 END), 0) AS gross_value,
                     COALESCE(SUM(CASE WHEN b.commission_status = \'earned\' THEN b.commission_amount ELSE 0 END), 0) AS commission
              FROM venues v
              LEFT JOIN bookings b ON b.venue_id = v.id
-             GROUP BY v.id, v.name, v.city, v.approval_status
+             GROUP BY v.id, v.name, v.city, v.approval_status, v.commission_rate
              ORDER BY gross_value DESC, booking_count DESC
              LIMIT 10'
         );
@@ -307,6 +307,7 @@ final class BookingRepository
             $row['booking_count'] = (int) $row['booking_count'];
             $row['gross_value'] = (float) $row['gross_value'];
             $row['commission'] = (float) $row['commission'];
+            $row['commission_rate'] = $row['commission_rate'] !== null ? (float) $row['commission_rate'] : null;
 
             return $row;
         }, $rows);

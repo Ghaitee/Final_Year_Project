@@ -106,6 +106,7 @@ final class OwnerController extends ApiController
                 'city' => ['sometimes', 'string', 'max:80'],
                 'phone' => ['nullable', 'max:30'],
                 'email' => ['nullable', 'email', 'max:190'],
+                'cover_image_url' => ['nullable', 'string', 'max:500'],
             ]);
 
             if ($validator->fails()) {
@@ -117,7 +118,13 @@ final class OwnerController extends ApiController
                 );
             }
 
-            $update = array_intersect_key($data, array_flip(['name', 'description', 'address', 'city', 'phone', 'email']));
+            $update = array_intersect_key($data, array_flip(['name', 'description', 'address', 'city', 'phone', 'email', 'cover_image_url']));
+
+            foreach (['description', 'phone', 'email', 'cover_image_url'] as $nullable) {
+                if (array_key_exists($nullable, $update) && trim((string) $update[$nullable]) === '') {
+                    $update[$nullable] = null;
+                }
+            }
 
             if (isset($update['name']) && trim((string) $update['name']) !== $venue['name']) {
                 $update['slug'] = VenueRepository::uniqueSlug((string) $update['name']);
@@ -252,6 +259,97 @@ final class OwnerController extends ApiController
                 ],
             ];
         }, 201, 'Pricing rule added.');
+    }
+
+    public function updatePricing(Request $request, string $courtId, string $ruleId): JsonResponse
+    {
+        return $this->respond(static function () use ($request, $courtId, $ruleId): array {
+            $user = ApiAuth::require($request, ['owner']);
+
+            if (! CourtRepository::belongsToOwner((int) $courtId, (int) $user['id'])) {
+                throw new ApiException('COURT_NOT_FOUND', 'Court not found for this account.', 404);
+            }
+
+            if (CourtRepository::findPricingRule((int) $courtId, (int) $ruleId) === null) {
+                throw new ApiException('PRICING_NOT_FOUND', 'Pricing rule not found for this court.', 404);
+            }
+
+            $data = $request->all();
+            $validator = Validator::make($data, [
+                'name' => ['required', 'string', 'max:80'],
+                'start_time' => ['required', 'date_format:H:i'],
+                'end_time' => ['required', 'date_format:H:i'],
+                'hourly_rate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            ]);
+
+            if ($validator->fails()) {
+                throw new ApiException(
+                    'VALIDATION_ERROR',
+                    'Please complete the pricing rule.',
+                    422,
+                    $validator->errors()->toArray()
+                );
+            }
+
+            if (strtotime('1970-01-01 '.$data['end_time']) <= strtotime('1970-01-01 '.$data['start_time'])) {
+                throw new ApiException('VALIDATION_ERROR', 'The end time must be after the start time.', 422);
+            }
+
+            CourtRepository::updatePricingRule((int) $courtId, (int) $ruleId, $data);
+
+            return [
+                'pricing_rule' => CourtRepository::findPricingRule((int) $courtId, (int) $ruleId),
+            ];
+        }, 200, 'Pricing rule updated.');
+    }
+
+    public function updateHours(Request $request, string $id): JsonResponse
+    {
+        return $this->respond(static function () use ($request, $id): array {
+            $user = ApiAuth::require($request, ['owner']);
+            $venue = VenueRepository::findById((int) $id);
+
+            if ($venue === null || (int) $venue['owner_id'] !== (int) $user['id']) {
+                throw new ApiException('VENUE_NOT_FOUND', 'Venue not found for this account.', 404);
+            }
+
+            $data = $request->all();
+            $validator = Validator::make($data, [
+                'hours' => ['required', 'array', 'size:7'],
+                'hours.*.day_of_week' => ['required', 'integer', 'between:0,6', 'distinct'],
+                'hours.*.opens_at' => ['required', 'date_format:H:i'],
+                'hours.*.closes_at' => ['required', 'date_format:H:i'],
+                'hours.*.is_closed' => ['required', 'boolean'],
+            ]);
+
+            if ($validator->fails()) {
+                throw new ApiException(
+                    'VALIDATION_ERROR',
+                    'Please check the opening hours for every day.',
+                    422,
+                    $validator->errors()->toArray()
+                );
+            }
+
+            foreach ($data['hours'] as $row) {
+                if ((bool) $row['is_closed']) {
+                    continue;
+                }
+
+                if (strtotime('1970-01-01 '.$row['closes_at']) <= strtotime('1970-01-01 '.$row['opens_at'])) {
+                    throw new ApiException(
+                        'VALIDATION_ERROR',
+                        'Closing time must be after opening time on open days.',
+                        422,
+                        ['hours' => ['Check the opening and closing times.']]
+                    );
+                }
+            }
+
+            VenueRepository::saveOperatingHours((int) $id, $data['hours']);
+
+            return ['operating_hours' => VenueRepository::operatingHours((int) $id)];
+        }, 200, 'Operating hours updated.');
     }
 
     public function bookings(Request $request): JsonResponse

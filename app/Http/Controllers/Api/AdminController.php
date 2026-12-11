@@ -172,4 +172,42 @@ final class AdminController extends ApiController
             ];
         }, 200, 'Commission rate updated.');
     }
+
+    public function updateVenueCommission(Request $request, string $id): JsonResponse
+    {
+        return $this->respond(static function () use ($request, $id): array {
+            ApiAuth::require($request, ['admin']);
+            $venue = VenueRepository::findById((int) $id);
+
+            if ($venue === null) {
+                throw new ApiException('VENUE_NOT_FOUND', 'Venue not found.', 404);
+            }
+
+            $data = $request->all();
+            $validator = Validator::make($data, [
+                'commission_rate' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            ]);
+
+            if ($validator->fails()) {
+                throw new ApiException(
+                    'VALIDATION_ERROR',
+                    'Enter a venue commission rate between 0 and 50 percent, or leave it blank to use the platform default.',
+                    422,
+                    $validator->errors()->toArray()
+                );
+            }
+
+            $raw = $data['commission_rate'] ?? null;
+            $rate = ($raw === null || $raw === '') ? null : round((float) $raw, 2);
+
+            VenueRepository::update((int) $id, ['commission_rate' => $rate]);
+            $venue = VenueRepository::findById((int) $id);
+
+            return [
+                'venue' => $venue !== null ? VenueRepository::details($venue) : null,
+                'commission_rate' => $rate,
+                'default_rate' => SettingRepository::commissionRate(),
+            ];
+        }, 200, 'Venue commission rate updated.');
+    }
 }

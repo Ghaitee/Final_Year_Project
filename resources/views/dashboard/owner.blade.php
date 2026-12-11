@@ -109,15 +109,48 @@
                                                     <details class="court-drawer">
                                                         <summary>Pricing &amp; court settings</summary>
                                                         <div class="court-drawer__body">
-                                                            <div class="mini-price-list">
-                                                                @if ($court['pricing_rules'] === [])
-                                                                    <p class="muted">No price bands yet. Add one so this court can be booked.</p>
-                                                                @else
-                                                                    @foreach ($court['pricing_rules'] as $rule)
-                                                                        <div><span>{{ $rule['name'] }} · {{ format_time($rule['start_time']) }} – {{ format_time($rule['end_time']) }}</span><strong>{{ money($rule['hourly_rate']) }}/hr</strong></div>
-                                                                    @endforeach
-                                                                @endif
-                                                            </div>
+                                                            <form class="inline-form" data-api="/api/owner/courts/{{ (int) $court['id'] }}" data-method="PATCH" data-reload="1">
+                                                                <div class="inline-form__title">Edit court</div>
+                                                                <div class="inline-form__grid inline-form__grid--three">
+                                                                    <label class="form-field form-field--sm"><span>Court name</span><input type="text" name="name" value="{{ $court['name'] }}" maxlength="100" required></label>
+                                                                    <label class="form-field form-field--sm"><span>Type</span>
+                                                                        <select name="court_type">
+                                                                            <option value="indoor" {{ $court['court_type'] === 'indoor' ? 'selected' : '' }}>Indoor</option>
+                                                                            <option value="outdoor" {{ $court['court_type'] === 'outdoor' ? 'selected' : '' }}>Outdoor</option>
+                                                                        </select>
+                                                                    </label>
+                                                                    <label class="form-field form-field--sm"><span>Status</span>
+                                                                        <select name="status">
+                                                                            <option value="active" {{ $court['status'] === 'active' ? 'selected' : '' }}>Active</option>
+                                                                            <option value="inactive" {{ $court['status'] === 'inactive' ? 'selected' : '' }}>Inactive</option>
+                                                                        </select>
+                                                                    </label>
+                                                                </div>
+                                                                <button class="btn btn--dark btn--sm" type="submit">Save court</button>
+                                                            </form>
+
+                                                            @if ($court['pricing_rules'] === [])
+                                                                <p class="muted">No price bands yet. Add one so this court can be booked.</p>
+                                                            @else
+                                                                @foreach ($court['pricing_rules'] as $rule)
+                                                                    <details class="price-row">
+                                                                        <summary>
+                                                                            <span>{{ $rule['name'] }} · {{ format_time($rule['start_time']) }} – {{ format_time($rule['end_time']) }}</span>
+                                                                            <strong>{{ money($rule['hourly_rate']) }}/hr</strong>
+                                                                        </summary>
+                                                                        <form class="inline-form" data-api="/api/owner/courts/{{ (int) $court['id'] }}/pricing/{{ (int) $rule['id'] }}" data-method="PATCH" data-reload="1">
+                                                                            <div class="inline-form__grid">
+                                                                                <label class="form-field form-field--sm"><span>Name</span><input type="text" name="name" value="{{ $rule['name'] }}" maxlength="80" required></label>
+                                                                                <label class="form-field form-field--sm"><span>Start</span><input type="time" name="start_time" value="{{ substr((string) $rule['start_time'], 0, 5) }}" required></label>
+                                                                                <label class="form-field form-field--sm"><span>End</span><input type="time" name="end_time" value="{{ substr((string) $rule['end_time'], 0, 5) }}" required></label>
+                                                                                <label class="form-field form-field--sm"><span>Rate / hour</span><input type="number" name="hourly_rate" value="{{ number_format((float) $rule['hourly_rate'], 2, '.', '') }}" min="0" step="50" required></label>
+                                                                            </div>
+                                                                            <button class="btn btn--dark btn--sm" type="submit">Save price</button>
+                                                                        </form>
+                                                                    </details>
+                                                                @endforeach
+                                                            @endif
+
                                                             <form class="inline-form" data-api="/api/owner/courts/{{ (int) $court['id'] }}/pricing" data-reload="1">
                                                                 <div class="inline-form__title">Add a price band</div>
                                                                 <div class="inline-form__grid">
@@ -137,6 +170,60 @@
                                             @endforeach
                                         @endif
                                     </div>
+
+                                    <details class="add-court">
+                                        <summary>✎ Edit venue details</summary>
+                                        <form class="inline-form" data-api="/api/owner/venues/{{ (int) $venue['id'] }}" data-method="PATCH" data-reload="1">
+                                            <div class="inline-form__grid inline-form__grid--three">
+                                                <label class="form-field form-field--sm"><span>Venue name</span><input type="text" name="name" value="{{ $venue['name'] }}" maxlength="160" required></label>
+                                                <label class="form-field form-field--sm"><span>City</span><input type="text" name="city" value="{{ $venue['city'] }}" maxlength="80" required></label>
+                                                <label class="form-field form-field--sm"><span>Phone</span><input type="tel" name="phone" value="{{ $venue['phone'] }}" maxlength="30"></label>
+                                            </div>
+                                            <div class="inline-form__grid inline-form__grid--three">
+                                                <label class="form-field form-field--sm"><span>Street address</span><input type="text" name="address" value="{{ $venue['address'] }}" maxlength="255" required></label>
+                                                <label class="form-field form-field--sm"><span>Email</span><input type="email" name="email" value="{{ $venue['email'] }}" maxlength="190"></label>
+                                                <label class="form-field form-field--sm"><span>Cover image URL</span><input type="text" name="cover_image_url" value="{{ $venue['cover_image_url'] }}" maxlength="500" placeholder="/assets/img/venue-1.jpg"></label>
+                                            </div>
+                                            <label class="form-field form-field--sm"><span>Description</span><textarea name="description" rows="3" maxlength="3000">{{ $venue['description'] }}</textarea></label>
+                                            <div class="inline-form__actions">
+                                                <button class="btn btn--dark btn--sm" type="submit">Save venue</button>
+                                                <span class="form-hint">Changes to the public page appear immediately after saving.</span>
+                                            </div>
+                                        </form>
+                                    </details>
+
+                                    @php
+                                        $hoursByDay = [];
+                                        foreach ($venue['operating_hours'] as $hourRow) {
+                                            $hoursByDay[(int) $hourRow['day_of_week']] = $hourRow;
+                                        }
+                                    @endphp
+                                    <details class="add-court">
+                                        <summary>◷ Opening hours</summary>
+                                        <form class="inline-form" data-api="/api/owner/venues/{{ (int) $venue['id'] }}/hours" data-method="PUT" data-reload="1">
+                                            <div class="hours-grid">
+                                                @for ($day = 0; $day < 7; $day++)
+                                                    @php $hourRow = $hoursByDay[$day] ?? null; @endphp
+                                                    <div class="hours-row">
+                                                        <span class="hours-row__day">{{ day_name($day) }}</span>
+                                                        <label class="form-field form-field--sm"><span>Opens</span><input type="time" name="hours[{{ $day }}][opens_at]" value="{{ $hourRow ? substr((string) $hourRow['opens_at'], 0, 5) : '06:00' }}" required></label>
+                                                        <label class="form-field form-field--sm"><span>Closes</span><input type="time" name="hours[{{ $day }}][closes_at]" value="{{ $hourRow ? substr((string) $hourRow['closes_at'], 0, 5) : '23:00' }}" required></label>
+                                                        <label class="form-field form-field--sm"><span>Status</span>
+                                                            <select name="hours[{{ $day }}][is_closed]">
+                                                                <option value="0" {{ ! $hourRow || ! $hourRow['is_closed'] ? 'selected' : '' }}>Open</option>
+                                                                <option value="1" {{ $hourRow && $hourRow['is_closed'] ? 'selected' : '' }}>Closed</option>
+                                                            </select>
+                                                        </label>
+                                                        <input type="hidden" name="hours[{{ $day }}][day_of_week]" value="{{ $day }}">
+                                                    </div>
+                                                @endfor
+                                            </div>
+                                            <div class="inline-form__actions">
+                                                <button class="btn btn--dark btn--sm" type="submit">Save hours</button>
+                                                <span class="form-hint">Availability is generated from these hours for every court at this venue.</span>
+                                            </div>
+                                        </form>
+                                    </details>
 
                                     <details class="add-court">
                                         <summary>+ Add a court to {{ $venue['name'] }}</summary>
