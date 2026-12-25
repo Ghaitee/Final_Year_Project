@@ -113,6 +113,18 @@ if (body.data && body.data.token) {
 }
 JS;
 
+$loginOwnerTwo = <<<'JS'
+const body = pm.response.json();
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('second venue owner role', () => pm.expect(body.data.user.role).to.eql('owner'));
+pm.test('second owner home', () => pm.expect(body.data.home).to.eql('/owner/dashboard'));
+
+if (body.data && body.data.token) {
+    pm.environment.set('owner2Token', body.data.token);
+}
+JS;
+
 $collection = [
     'info' => [
         '_postman_id' => '6a4f5c1e-8b5e-4e9f-9d71-maidaan2026',
@@ -200,6 +212,12 @@ JSON, $loginOwner),
     "password": "{{adminPassword}}"
 }
 JSON, $loginAdmin),
+                request('Login second venue owner', 'POST', '/api/auth/login', 'Seeded second venue-owner account used for cross-owner isolation checks.', <<<'JSON'
+{
+    "email": "{{owner2Email}}",
+    "password": "{{owner2Password}}"
+}
+JSON, $loginOwnerTwo),
                 request(
                     'Current user',
                     'GET',
@@ -528,6 +546,26 @@ pm.test('booking cancelled', () => pm.expect(body.data.booking.status).to.eql('c
 JS
                 ),
                 request(
+                    'Cancelled slot is available again',
+                    'GET',
+                    '/api/courts/{{courtId}}/availability?date={{bookingDate}}',
+                    'Re-reads availability after cancellation: the cancelled slot is free while the paid slot stays booked.',
+                    null,
+                    <<<'JS'
+const availability = pm.response.json().data;
+const cancelStart = pm.environment.get('cancelStartTime');
+const paidStart = pm.environment.get('startTime');
+const cancelSlot = availability.slots.find((slot) => slot.start_time === cancelStart);
+const paidSlot = availability.slots.find((slot) => slot.start_time === paidStart);
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('cancelled slot is available again', () => pm.expect(cancelSlot.available).to.be.true);
+pm.test('cancelled slot reason cleared', () => pm.expect(cancelSlot.reason).to.be.null);
+pm.test('paid slot remains unavailable', () => pm.expect(paidSlot.available).to.be.false);
+pm.test('paid slot reason is booked', () => pm.expect(paidSlot.reason).to.eql('booked'));
+JS
+                ),
+                request(
                     'Double booking is rejected',
                     'POST',
                     '/api/bookings',
@@ -601,6 +639,32 @@ if (body.data.venues.length) {
 JS
                 ),
                 request(
+                    'Venue validation rejects blank required fields',
+                    'POST',
+                    '/api/owner/venues',
+                    'Blank name/address/city and malformed email return structured 422 details.',
+                    <<<'JSON'
+{
+    "name": "   ",
+    "address": "",
+    "city": "",
+    "email": "not-an-email"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));
+pm.test('all invalid fields listed', () => {
+    pm.expect(body.error.details).to.have.property('name');
+    pm.expect(body.error.details).to.have.property('address');
+    pm.expect(body.error.details).to.have.property('city');
+    pm.expect(body.error.details).to.have.property('email');
+});
+JS
+                ),
+                request(
                     'Create venue',
                     'POST',
                     '/api/owner/venues',
@@ -641,6 +705,49 @@ const body = pm.response.json();
 
 pm.test('200 OK', () => pm.response.to.have.status(200));
 pm.test('description updated', () => pm.expect(body.data.venue.description).to.eql('Updated by Postman after creation.'));
+JS
+                ),
+                request(
+                    'Update venue name trims fields and regenerates slug',
+                    'PATCH',
+                    '/api/owner/venues/{{newVenueId}}',
+                    'Trims the new name, lowercases the email, clears a blank phone and regenerates the slug.',
+                    <<<'JSON'
+{
+    "name": "  Postman Arena Renamed  ",
+    "email": "  POSTMAN-RENAMED@MAIDAAN.TEST  ",
+    "phone": "   "
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+const venue = body.data.venue;
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('name trimmed', () => pm.expect(venue.name).to.eql('Postman Arena Renamed'));
+pm.test('slug regenerated from new name', () => pm.expect(venue.slug).to.match(/^postman-arena-renamed(-\d+)?$/));
+pm.test('email normalized to lowercase', () => pm.expect(venue.email).to.eql('postman-renamed@maidaan.test'));
+pm.test('blank optional phone becomes null', () => pm.expect(venue.phone).to.be.null);
+
+pm.environment.set('newVenueSlug', venue.slug);
+JS
+                ),
+                request(
+                    'Venue update rejects blank address',
+                    'PATCH',
+                    '/api/owner/venues/{{newVenueId}}',
+                    'Required fields supplied on update cannot be blank.',
+                    <<<'JSON'
+{
+    "address": "   "
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));
+pm.test('address error returned', () => pm.expect(body.error.details).to.have.property('address'));
 JS
                 ),
                 request(
@@ -734,6 +841,24 @@ pm.test('court type updated', () => pm.expect(body.data.court.court_type).to.eql
 JS
                 ),
                 request(
+                    'Duplicate court name at same venue rejected',
+                    'POST',
+                    '/api/owner/venues/{{newVenueId}}/courts',
+                    'Court names are unique per venue; the renamed court name collides with the existing row.',
+                    <<<'JSON'
+{
+    "name": "Postman Court Renamed",
+    "court_type": "indoor"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('409 Conflict', () => pm.response.to.have.status(409));
+pm.test('COURT_EXISTS code', () => pm.expect(body.error.code).to.eql('COURT_EXISTS'));
+JS
+                ),
+                request(
                     'Update pricing rule',
                     'PATCH',
                     '/api/owner/courts/{{newCourtId}}/pricing/{{newPricingId}}',
@@ -768,6 +893,61 @@ pm.test('booking list returned', () => pm.expect(body.data.bookings).to.be.an('a
 JS
                 ),
                 request(
+                    'Owner bookings filtered by confirmed status',
+                    'GET',
+                    '/api/owner/bookings?status=confirmed',
+                    'Status filter returns only confirmed bookings, including the newly paid one.',
+                    null,
+                    <<<'JS'
+const body = pm.response.json();
+const reference = pm.environment.get('bookingReference');
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('count matches returned list', () => pm.expect(body.data.count).to.eql(body.data.bookings.length));
+pm.test('only confirmed bookings returned', () => {
+    pm.expect(body.data.bookings.every((booking) => booking.status === 'confirmed')).to.be.true;
+});
+pm.test('new paid booking is present', () => {
+    pm.expect(body.data.bookings.some((booking) => booking.reference === reference)).to.be.true;
+});
+pm.test('pending seed booking excluded', () => pm.expect(body.data.bookings.some((booking) => booking.reference === 'FB-DEMO-0003')).to.be.false);
+JS
+                ),
+                request(
+                    'Owner bookings rejects invalid status filter',
+                    'GET',
+                    '/api/owner/bookings?status=refunded',
+                    'Unknown status values fail validation instead of silently listing everything.',
+                    null,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));
+pm.test('status error returned', () => pm.expect(body.error.details).to.have.property('status'));
+JS
+                ),
+                request(
+                    'Owner cancels seeded pending booking',
+                    'PATCH',
+                    '/api/owner/bookings/3',
+                    'Cancels the seeded pending booking owned by the first owner and checks the timestamp.',
+                    <<<'JSON'
+{
+    "status": "cancelled"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('seeded pending booking cancelled', () => pm.expect(body.data.booking.reference).to.eql('FB-DEMO-0003'));
+pm.test('status cancelled', () => pm.expect(body.data.booking.status).to.eql('cancelled'));
+pm.test('cancelled_at recorded', () => pm.expect(body.data.booking.cancelled_at).to.be.a('string'));
+pm.test('pending booking keeps unearned commission', () => pm.expect(body.data.booking.commission_status).to.eql('pending'));
+JS
+                ),
+                request(
                     'Mark paid booking completed',
                     'PATCH',
                     '/api/owner/bookings/{{bookingId}}',
@@ -782,6 +962,23 @@ const body = pm.response.json();
 
 pm.test('200 OK', () => pm.response.to.have.status(200));
 pm.test('booking completed', () => pm.expect(body.data.booking.status).to.eql('completed'));
+JS
+                ),
+                request(
+                    'Completed booking cannot be cancelled',
+                    'PATCH',
+                    '/api/owner/bookings/{{bookingId}}',
+                    'Completed bookings are terminal for the owner status endpoint.',
+                    <<<'JSON'
+{
+    "status": "cancelled"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('409 Conflict', () => pm.response.to.have.status(409));
+pm.test('INVALID_STATUS code', () => pm.expect(body.error.code).to.eql('INVALID_STATUS'));
 JS
                 ),
             ],
@@ -1042,6 +1239,62 @@ pm.test('VENUE_NOT_FOUND code', () => pm.expect(body.error.code).to.eql('VENUE_N
 JS,
                     ['type' => 'noauth']
                 ),
+                request(
+                    'Second owner sees only own bookings',
+                    'GET',
+                    '/api/owner/bookings',
+                    'Owner 2 only sees bookings for venues they own (venue 3).',
+                    null,
+                    <<<'JS'
+const body = pm.response.json();
+const firstOwnerReference = pm.environment.get('bookingReference');
+
+pm.test('200 OK', () => pm.response.to.have.status(200));
+pm.test('booking list scoped to second owner', () => {
+    pm.expect(body.data.bookings.every((booking) => Number(booking.venue_id) === 3)).to.be.true;
+});
+pm.test('first owner booking hidden', () => {
+    pm.expect(body.data.bookings.some((booking) => booking.reference === firstOwnerReference)).to.be.false;
+});
+JS,
+                    bearer('owner2Token')
+                ),
+                request(
+                    'Second owner cannot update first owner venue',
+                    'PATCH',
+                    '/api/owner/venues/{{newVenueId}}',
+                    'Ownership check returns 404 without leaking the other owner venue.',
+                    <<<'JSON'
+{
+    "name": "Taken over"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('404 Not Found', () => pm.response.to.have.status(404));
+pm.test('VENUE_NOT_FOUND code', () => pm.expect(body.error.code).to.eql('VENUE_NOT_FOUND'));
+JS,
+                    bearer('owner2Token')
+                ),
+                request(
+                    'Second owner cannot cancel first owner booking',
+                    'PATCH',
+                    '/api/owner/bookings/{{bookingId}}',
+                    'Ownership check rejects managing bookings at another owner venue.',
+                    <<<'JSON'
+{
+    "status": "cancelled"
+}
+JSON,
+                    <<<'JS'
+const body = pm.response.json();
+
+pm.test('403 Forbidden', () => pm.response.to.have.status(403));
+pm.test('FORBIDDEN code', () => pm.expect(body.error.code).to.eql('FORBIDDEN'));
+JS,
+                    bearer('owner2Token')
+                ),
             ],
         ],
     ],
@@ -1056,10 +1309,13 @@ $environment = [
         ['key' => 'customerPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
         ['key' => 'ownerEmail', 'value' => 'owner@maidaan.test', 'type' => 'default', 'enabled' => true],
         ['key' => 'ownerPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
+        ['key' => 'owner2Email', 'value' => 'owner2@maidaan.test', 'type' => 'default', 'enabled' => true],
+        ['key' => 'owner2Password', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
         ['key' => 'adminEmail', 'value' => 'admin@maidaan.test', 'type' => 'default', 'enabled' => true],
         ['key' => 'adminPassword', 'value' => 'Password123!', 'type' => 'secret', 'enabled' => true],
         ['key' => 'customerToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
         ['key' => 'ownerToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
+        ['key' => 'owner2Token', 'value' => '', 'type' => 'secret', 'enabled' => true],
         ['key' => 'adminToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
         ['key' => 'newCustomerToken', 'value' => '', 'type' => 'secret', 'enabled' => true],
         ['key' => 'newCustomerEmail', 'value' => '', 'type' => 'default', 'enabled' => true],

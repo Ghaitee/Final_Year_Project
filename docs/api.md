@@ -331,6 +331,8 @@ Example data (slots abbreviated):
 | `past` | The slot start is in the past for today's date. |
 | `no_price` | No pricing rule covers the slot. |
 
+Occupied slots are read from `booking_slots`. MariaDB returns `TIME` columns as `HH:MM:SS`, so the repository normalises each value to `HH:MM` before matching slot keys; a seeded or paid booking therefore shows `available: false, reason: "booked"` and becomes available again after cancellation.
+
 Errors: `404 COURT_NOT_FOUND`, `409 COURT_UNAVAILABLE`, `422 DATE_IN_PAST`, `422 DATE_TOO_FAR`, `422 VALIDATION_ERROR`.
 
 ---
@@ -584,7 +586,7 @@ Returns `501 GATEWAY_INTEGRATION_PENDING` until sandbox credentials and signatur
 
 ## 8. Venue owner endpoints
 
-All routes below require an `owner` bearer token. Ownership is checked per venue/court.
+All routes below require an `owner` bearer token. Ownership is checked per venue, court, pricing rule and booking: resources outside the authenticated owner's account return `404 VENUE_NOT_FOUND`, `404 COURT_NOT_FOUND` or `404 PRICING_NOT_FOUND`, while managing another owner's booking returns `403 FORBIDDEN`.
 
 ### 8.1 Dashboard
 
@@ -592,9 +594,9 @@ All routes below require an `owner` bearer token. Ownership is checked per venue
 GET /api/owner/dashboard
 ```
 
-Returns `stats`, owned `venues` and `recent_bookings`.
+Returns `stats`, owned `venues` and `recent_bookings` (up to 20, scoped to the owner's venues).
 
-`stats` includes net earnings, gross booking value, commission paid and upcoming booking count. The exact shape is produced by `BookingRepository::ownerStats()`.
+`stats` contains `total_bookings`, `upcoming_bookings`, `pending_bookings`, `completed_bookings`, `gross_value`, `commission_earned` and `net_earnings` from `BookingRepository::ownerStats()`. Gross value covers confirmed and completed bookings; commission and net earnings count only `commission_status = "earned"` bookings, so cancelled confirmed bookings are excluded after commission reversal.
 
 ### 8.2 List owned venues
 
@@ -623,13 +625,15 @@ POST /api/owner/venues
 
 The venue is created with `approval_status = "pending"`. Only an admin can approve it. Success `201` returns `{ "venue": {...} }`.
 
+Validation requires `name`, `address` and `city`; each is trimmed. `description`, `phone` and `email` are optional: whitespace-only values are stored as `null`, values are trimmed and emails are lowercased. The `slug` is generated from the trimmed name and made unique (`-2`, `-3`, … on collision). Missing/blank required fields or a malformed email return `422 VALIDATION_ERROR` with field-level `details`.
+
 ### 8.4 Update venue
 
 ```http
 PATCH /api/owner/venues/5
 ```
 
-Any subset of `name`, `description`, `address`, `city`, `phone`, `email`, `cover_image_url`. Changing the name regenerates the slug. Send an empty string or `null` to clear the optional fields. Success `200` returns the updated venue with courts and operating hours.
+Any subset of `name`, `description`, `address`, `city`, `phone`, `email`, `cover_image_url`. Required fields (`name`, `address`, `city`) supplied on update cannot be blank. Optional fields are trimmed; send an empty string or `null` to clear them; emails are lowercased. Changing the trimmed `name` regenerates the slug (including a unique suffix on collision); supplying the unchanged name keeps the existing slug. Success `200` returns the updated venue with courts and operating hours. Another owner's venue returns `404 VENUE_NOT_FOUND`; invalid values return `422 VALIDATION_ERROR`.
 
 ### 8.5 Add court
 
@@ -645,7 +649,7 @@ POST /api/owner/venues/5/courts
 }
 ```
 
-Court names are unique per venue. Success `201` returns `{ "court": {...} }`; a duplicate name returns `409 COURT_EXISTS`.
+Court names are unique per venue and are trimmed before saving; `status` defaults to `active`. Success `201` returns `{ "court": {...} }`; a duplicate name at the same venue returns `409 COURT_EXISTS`. An unknown venue or one owned by another account returns `404 VENUE_NOT_FOUND`; invalid payloads return `422 VALIDATION_ERROR`.
 
 ### 8.6 Update court
 
@@ -653,7 +657,7 @@ Court names are unique per venue. Success `201` returns `{ "court": {...} }`; a 
 PATCH /api/owner/courts/6
 ```
 
-Any subset of `name`, `court_type`, `status`.
+Any subset of `name`, `court_type`, `status`. `name` is trimmed, and a duplicate name within the same venue returns `409 COURT_EXISTS`. Invalid values return `422 VALIDATION_ERROR`; unknown or other-owner courts return `404 COURT_NOT_FOUND`.
 
 ### 8.7 Add pricing rule
 
@@ -670,7 +674,7 @@ POST /api/owner/courts/6/pricing
 }
 ```
 
-Optional `effective_from` / `effective_to` dates. The 30-minute slot price is `hourly_rate / 2`. Success `201`.
+Optional `effective_from` / `effective_to` dates. `start_time` and `end_time` use `H:i` (for example `17:00`), `hourly_rate` is a non-negative number up to 100000, and `end_time` must be after `start_time` (otherwise `422 VALIDATION_ERROR`). The 30-minute slot price is `hourly_rate / 2`. Success `201`; an unknown or other-owner court returns `404 COURT_NOT_FOUND`.
 
 ### 8.8 Update pricing rule
 
@@ -687,7 +691,7 @@ PATCH /api/owner/courts/6/pricing/10
 }
 ```
 
-All four fields are required; the end time must be after the start time. Existing bookings keep the price calculated when the hold was created. Success `200` returns `{ "pricing_rule": {...} }`.
+All four fields are required; the end time must be after the start time and the hourly rate must be within `0`–`100000` (invalid payloads return `422 VALIDATION_ERROR`). Existing bookings keep the price calculated when the hold was created. Success `200` returns `{ "pricing_rule": {...} }`. A court outside the owner's account returns `404 COURT_NOT_FOUND`; a rule not belonging to that court (including another owner's rule) returns `404 PRICING_NOT_FOUND`.
 
 ### 8.9 Operating hours
 
@@ -709,7 +713,7 @@ PUT /api/owner/venues/5/hours
 }
 ```
 
-All seven days must be supplied exactly once (`0 = Sunday`). Closing time must be after opening time on open days. Availability generation uses these rows, so a closed day produces no slots. Success `200` returns the saved `operating_hours`.
+All seven days must be supplied exactly once (`0 = Sunday`). Closing time must be after opening time on open days; closed days (`is_closed = true`) skip that ordering check. Invalid schedules return `422 VALIDATION_ERROR` with `details` (including `hours`); another owner's venue returns `404 VENUE_NOT_FOUND`. Availability generation uses these rows, so a closed day produces no slots. Success `200` returns the saved `operating_hours`.
 
 ### 8.10 Owner bookings
 
@@ -718,7 +722,7 @@ GET /api/owner/bookings
 GET /api/owner/bookings?status=confirmed
 ```
 
-Allowed statuses: `pending`, `confirmed`, `completed`, `cancelled`, `expired`.
+Returns `{ "bookings": [...], "count": n }` for bookings at the owner's venues, ordered by newest booking date/time first (up to 200 rows). An empty or omitted `status` returns all statuses. Allowed filter values: `pending`, `confirmed`, `completed`, `cancelled`, `expired`. Any other non-empty value returns `422 VALIDATION_ERROR` with `details.status`. The server-rendered `/owner/dashboard?status=` applies the same list but silently falls back to all bookings for unknown values.
 
 ### 8.11 Update booking status
 
@@ -732,7 +736,12 @@ PATCH /api/owner/bookings/6
 }
 ```
 
-`completed` is only valid for a confirmed booking. `cancelled` releases slots and reverses earned commission. Errors include `403 FORBIDDEN`, `404 BOOKING_NOT_FOUND`, `409 INVALID_STATUS`.
+`status` must be `completed` or `cancelled`; any other value returns `422 VALIDATION_ERROR`.
+
+- `completed` is only valid for a confirmed booking. The status becomes `completed`, commission stays `earned` and the booking is terminal for this endpoint.
+- `cancelled` is valid for pending or confirmed bookings. It deletes the booking's `booking_slots` rows and sets `cancelled_at`. Cancelling a confirmed booking reverses earned commission (`commission_status = "reversed"`) while retaining the snapshotted amount; cancelling a pending booking leaves commission `pending`.
+
+Success `200` returns `{ "booking": {...} }`. Errors include `403 FORBIDDEN` for another owner's booking, `404 BOOKING_NOT_FOUND`, and `409 INVALID_STATUS` for invalid transitions (for example completing a pending booking, cancelling a completed/cancelled booking, or re-completing a completed booking).
 
 ---
 
@@ -845,13 +854,16 @@ Range: `0–50` percent. The override applies to future payments; each booking s
 |---|---|---|
 | `401` | `UNAUTHENTICATED` | No or invalid bearer/session identity. |
 | `401` | `INVALID_CREDENTIALS` | Wrong email/password. |
-| `403` | `FORBIDDEN` | Authenticated but wrong role or ownership. |
+| `403` | `FORBIDDEN` | Authenticated but wrong role, admin-only action, or another owner's booking. |
 | `403` | `ACCOUNT_SUSPENDED` | Suspended account tries to log in. |
-| `404` | `VENUE_NOT_FOUND` / `COURT_NOT_FOUND` | Unknown or unapproved resource. |
+| `404` | `VENUE_NOT_FOUND` / `COURT_NOT_FOUND` | Unknown resource or a venue/court outside the authenticated owner's account. |
+| `404` | `PRICING_NOT_FOUND` | Pricing rule does not belong to the target court. |
 | `404` | `BOOKING_NOT_FOUND` / `PAYMENT_NOT_FOUND` | Unknown reference/ID. |
 | `409` | `SLOT_UNAVAILABLE` | Concurrent/duplicate slot occupancy. |
+| `409` | `COURT_EXISTS` | Duplicate court name within the same venue. |
 | `409` | `COURT_UNAVAILABLE` | Inactive court or unapproved venue. |
 | `409` | `VENUE_CLOSED` | No opening hours for that date. |
+| `409` | `INVALID_STATUS` | Owner booking transition not allowed (e.g. complete a pending booking, re-complete a completed booking, cancel a terminal booking). |
 | `409` | `ALREADY_PAID` | Payment attempted on a confirmed booking. |
 | `409` | `BOOKING_NOT_PAYABLE` | Booking expired/cancelled/completed. |
 | `410` | `BOOKING_EXPIRED` | Hold expired before verification. |
@@ -921,12 +933,12 @@ npx newman run postman/MaiDaan.postman_collection.json `
 Expected clean run:
 
 ```text
-requests: 49
-assertions: 133
+requests: 62
+assertions: 176
 failures: 0
 ```
 
-The suite covers health, all three logins, discovery, availability, booking creation, mock payment success, cancellation, double-booking rejection, owner venue/court/pricing/opening-hours management, admin approval/moderation/settings and per-venue commission overrides, and negative role/authentication checks.
+The suite covers health, all logins (including the second venue owner), discovery, availability and booked-slot regression, booking creation, mock payment success, cancellation with slot release, double-booking rejection, owner dashboard/stats, owner booking status filtering and invalid filter, venue validation and normalisation, court creation/duplicate rejection, pricing and opening-hours management, owner booking completion/cancellation and locked transitions, admin approval/moderation/settings and per-venue commission overrides, and cross-owner 404/403 isolation checks.
 
 ---
 
@@ -937,4 +949,6 @@ The suite covers health, all three logins, discovery, availability, booking crea
 - **Time:** All date/time values are interpreted in `Asia/Kathmandu` and the MySQL session is set to `+05:45` by the connection configuration.
 - **Money:** Amounts are NPR decimals. Slot prices are half the hourly rate; the API returns `price` for the 30-minute slot.
 - **Rate limiting:** Not implemented; this is an academic prototype.
+- **Owner validation:** venue and court text fields are trimmed in the controller; blank optional fields become `null`; emails are lowercased; unique venue slugs and per-venue court-name uniqueness are enforced by the repository/database constraints.
+- **Availability booked slots:** occupied slots are read from `booking_slots` and MariaDB `HH:MM:SS` values are normalised to `HH:MM` before comparison.
 - **Real gateways:** eSewa/Khalti adapters and callbacks are deliberately pending sandbox credentials. The mock gateway exists to demonstrate the verified-payment workflow safely.

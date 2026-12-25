@@ -433,6 +433,73 @@
     font-size: 11px;
 }
 
+.owner-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.owner-filter {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.owner-filter:hover {
+    border-color: var(--green);
+    color: var(--green);
+}
+
+.owner-filter.is-active {
+    border-color: var(--green);
+    background: var(--green);
+    color: var(--paper);
+}
+
+.owner-filter__reset {
+    color: var(--green);
+    font-weight: 700;
+}
+
+.venue-rejection {
+    margin: 0 13px 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(168, 57, 45, 0.22);
+    border-radius: 10px;
+    background: var(--danger-soft);
+}
+
+.venue-rejection strong {
+    display: block;
+    color: var(--danger);
+    font-size: 10.5px;
+}
+
+.venue-rejection p {
+    margin-top: 3px;
+    color: #7a3b34;
+    font-size: 10px;
+}
+
+.owner-venue__commission {
+    color: var(--muted);
+}
+
+.owner-booking-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+}
+
 .dashboard-grid--owner {
     grid-template-columns: minmax(0, 1.7fr) minmax(270px, 0.66fr);
 }

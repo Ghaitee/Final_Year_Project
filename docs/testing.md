@@ -2,8 +2,8 @@
 
 **Project:** MaiDaan — Futsal Court Booking and Venue Management Platform
 **Prepared by:** Nayan Nembang (2511204)
-**Latest test run:** 11 December 2026
-**Document version:** 1.0
+**Latest test run:** 25 December 2026
+**Document version:** 1.1
 
 ---
 
@@ -12,7 +12,7 @@
 This document records how the MaiDaan prototype was verified against the objectives in the project proposal. It covers:
 
 - functional testing of the three role journeys: customer, venue owner and platform administrator;
-- automated regression testing of the JSON API with Postman and Newman;
+- automated regression testing with PHPUnit feature tests and the Postman/Newman JSON API collection;
 - validation, authentication, authorization and CSRF checks;
 - a usability heuristic review and responsive-layout inspection;
 - a local performance baseline and a Lighthouse accessibility/SEO audit;
@@ -35,6 +35,8 @@ This document records how the MaiDaan prototype was verified against the objecti
 | PHP | 8.5.13 (NTS, Visual C++ 2022 x64) |
 | Framework | Laravel 13.46.0 |
 | Database | MariaDB 10.4.32 at `127.0.0.1:3306`, database `futsal_booking` |
+| Test database | MariaDB database `futsal_booking_test`, created on demand by `tests/bootstrap.php`; the development database is never used by PHPUnit |
+| PHPUnit | 12.5.48 |
 | Node.js | 24.11.1 |
 | API runner | Newman 6.2.3 |
 | Browser | Chromium (OpenCode desktop browser) |
@@ -51,6 +53,7 @@ The database was rebuilt and seeded before the automated run. The suite itself c
 |---|---|---|
 | Static checks | `php -l`, `node --check`, `php artisan route:list` | Syntax errors, route registration and controller wiring |
 | API integration | Newman/Postman collection, folders `00`–`05` | Status codes, response envelopes, database effects, role gates, validation |
+| PHPUnit feature tests | `tests/Feature` and `tests/Unit` on `futsal_booking_test` | Owner/API workflows, validation and normalization, ownership isolation, booking status rules, availability regression and Blade dashboard rendering |
 | Web smoke tests | Authenticated HTTP requests and Chromium walkthrough | Pages render for each role, forms are prefilled, assets load |
 | Browser form tests | Chromium: submit owner hours and admin commission forms | JavaScript serialisation, CSRF handling, API call, page reload |
 | Security checks | Deliberate invalid requests | 401/403/404/409/419/422 behaviour, ownership isolation |
@@ -62,7 +65,9 @@ Test data is disposable. The seeder truncates application tables, and the Postma
 
 ---
 
-## 4. Automated API regression suite
+## 4. Automated test suites
+
+Two automated suites back the regression evidence: the **Newman/Postman API regression suite** (4.1–4.5) and the **PHPUnit feature suite** (4.6). The Newman suite runs against the seeded development database; PHPUnit runs only against `futsal_booking_test` and never modifies `futsal_booking`.
 
 ### 4.1 Location and command
 
@@ -87,13 +92,13 @@ The suite mutates bookings, venues and users, so the final seed restores the dem
 | Metric | Result |
 |---|---|
 | Iterations | 1 |
-| Requests | **49** |
-| Test scripts | 49 |
-| Assertions | **133** |
+| Requests | **62** |
+| Test scripts | 62 |
+| Assertions | **176** |
 | Failures | **0** |
-| Total run duration | 6.8 s |
-| Average response time | 74 ms (min 22 ms, max 472 ms) |
-| Data received | ≈76.95 kB |
+| Total run duration | 10.7 s |
+| Average response time | 98 ms (min 34 ms, max 443 ms) |
+| Data received | ≈87.57 kB |
 
 Raw Newman summary:
 
@@ -103,16 +108,16 @@ Raw Newman summary:
 ├─────────────────────────┼───────────────────┼───────────────────┤
 │              iterations │                 1 │                 0 │
 ├─────────────────────────┼───────────────────┼───────────────────┤
-│                requests │                49 │                 0 │
+│                requests │                62 │                 0 │
 ├─────────────────────────┼───────────────────┼───────────────────┤
-│            test-scripts │                49 │                 0 │
+│            test-scripts │                62 │                 0 │
 ├─────────────────────────┼───────────────────┼───────────────────┤
-│      prerequest-scripts │                49 │                 0 │
+│      prerequest-scripts │                62 │                 0 │
 ├─────────────────────────┼───────────────────┼───────────────────┤
-│              assertions │               133 │                 0 │
+│              assertions │               176 │                 0 │
 └─────────────────────────┴───────────────────┴───────────────────┘
-total run duration: 6.8s
-average response time: 74ms [min: 22ms, max: 472ms, s.d.: 106ms]
+total run duration: 10.7s
+average response time: 98ms [min: 34ms, max: 443ms, s.d.: 109ms]
 ```
 
 The slowest responses are the register and login requests because they perform bcrypt password hashing; run-to-run variance is expected on a development server. Booking, availability and dashboard requests are typically in the 20–55 ms range.
@@ -121,12 +126,12 @@ The slowest responses are the register and login requests because they perform b
 
 | Folder | Requests | Key scenarios |
 |---|---:|---|
-| `00 · Health & auth` | 7 | Health check, customer registration, login for customer/owner/admin, current user, logout and token revocation |
+| `00 · Health & auth` | 8 | Health check, customer registration, login for customer/owner/admin/second owner, current user, logout and token revocation |
 | `01 · Public discovery` | 5 | Venue list, city/search filter, venue detail, availability slots, past-date rejection |
-| `02 · Customer booking & payment` | 11 | Booking hold, booking read, mock payment initiation/completion, customer dashboard, second booking, unconfigured eSewa rejection, cancellation, double-booking conflict, invalid payload |
-| `03 · Venue owner` | 11 | Owner dashboard, owned venues, venue creation/update, seven-day opening hours, court creation/update, pricing creation/update, owner bookings, completion status |
+| `02 · Customer booking & payment` | 12 | Booking hold, booking read, mock payment initiation/completion, customer dashboard, second booking, unconfigured eSewa rejection, cancellation, released slot availability, double-booking conflict, invalid payload |
+| `03 · Venue owner` | 19 | Owner dashboard, owned venues, venue validation and normalisation, venue create/update, seven-day opening hours, court creation/update, duplicate court rejection, pricing creation/update, owner bookings filter and invalid filter, seeded pending booking cancellation, completion status and completed-booking lock |
 | `04 · Platform admin` | 10 | Admin dashboard, pending queue, venue approval, per-venue commission override and reset, user list, suspend/reactivate, global commission read/update |
-| `05 · Negative & role checks` | 5 | Missing token, customer blocked from owner API, owner blocked from admin API, invalid login, unknown venue |
+| `05 · Negative & role checks` | 8 | Missing token, customer blocked from owner API, owner blocked from admin API, invalid login, unknown venue, second-owner booking scoping, cross-owner venue 404 and booking 403 |
 
 ### 4.4 What the assertions check
 
@@ -139,18 +144,58 @@ The slowest responses are the register and login requests because they perform b
 - Opening hours are stored as seven rows and a closed day is preserved.
 - A venue commission override is applied and can be cleared back to the platform default.
 - Customer responses do not expose commission fields.
+- Owner booking filtering returns only the requested status; an unknown status returns `422 VALIDATION_ERROR`.
+- Venue and court inputs are trimmed, blank optional fields become `null`, emails are lowercased, slugs are unique and regenerated only when the name changes, and duplicate court names return `409`.
+- A completed booking cannot be completed again or cancelled, and a pending booking cannot be completed.
+- Cancelling releases its database slots; cancelling a confirmed booking reverses earned commission while retaining the snapshotted amount.
+- Availability marks booked slots as unavailable (`reason: "booked"`) and shows them available again after cancellation.
+- The second owner sees only their own bookings, receives `404 VENUE_NOT_FOUND` on another owner's venue and `403 FORBIDDEN` on another owner's booking.
 
 ### 4.5 Repeatability
 
 The collection runs in folder order because later folders consume IDs captured earlier:
 
-1. `00` logs in all roles and stores bearer tokens.
-2. `02` creates the paid booking used by the owner folder.
-3. `03` creates a venue, court, price band and opening hours.
+1. `00` logs in all roles, including the second owner, and stores bearer tokens.
+2. `02` creates the paid booking used by the owner folder, cancels the second hold and checks that its slot is released again.
+3. `03` creates and updates a venue, court, price band and opening hours; filters owner bookings; cancels the seeded pending booking; marks the paid booking completed; and confirms the completed booking is locked.
 4. `04` approves that venue and exercises commission and user moderation.
-5. `05` deliberately sends unauthenticated and wrong-role requests.
+5. `05` deliberately sends unauthenticated, wrong-role and second-owner requests.
 
-Because the suite writes data, always reseed before publishing a result and reseed afterwards to restore the demo dataset.
+The suite was run against a freshly rebuilt development database (`php artisan migrate:fresh --seed --force`). Because the suite writes data, always reseed before publishing a result and reseed afterwards to restore the demo dataset. PHPUnit (4.6) is independent and does not require reseeding `futsal_booking`.
+
+### 4.6 PHPUnit feature suite
+
+Location and command:
+
+- `tests/Feature/` and `tests/Unit/`
+- `tests/TestCase.php`, `tests/bootstrap.php`, `.env.testing`, `phpunit.xml`
+
+```powershell
+php artisan test --colors=never
+# or: php vendor/bin/phpunit --colors=never
+```
+
+Latest result:
+
+| Metric | Result |
+|---|---|
+| Tests | **35** |
+| Assertions | **477** |
+| Failures | **0** |
+| Duration | 44.1 s |
+
+The suite runs on PHPUnit 12.5.48 against MySQL/MariaDB database `futsal_booking_test`. `tests/bootstrap.php` creates the test database on demand from `.env.testing` / `.env` credentials; `phpunit.xml` pins `DB_CONNECTION=mysql` and `DB_DATABASE=futsal_booking_test`. `tests/TestCase.php` uses `DatabaseMigrations`, seeds `DatabaseSeeder` before each test and throws a `RuntimeException` if the connection is not MySQL or the database is not `futsal_booking_test`.
+
+| Test file | Tests | What it covers |
+|---|---:|---|
+| `tests/Feature/OwnerDashboardApiTest.php` | 6 | Guest/customer role guards; owner-scoped dashboard stats, venues and bookings; second-owner isolation; valid status filters; invalid status `422` |
+| `tests/Feature/OwnerVenueManagementTest.php` | 15 | Venue list scoping; venue creation normalisation; venue validation; unique slug generation; update normalisation and slug regeneration; partial updates; blank required field rejection; cross-owner venue/court/pricing `404`; opening hours save and validation; court add/update and duplicate `409`; pricing add/update and validation |
+| `tests/Feature/BookingWorkflowTest.php` | 6 | Booked-slot availability regression (`HH:MM:SS` → `HH:MM`), customer cancellation slot release, owner completion and terminal lock, owner cancellation rules and commission reversal, pending-booking completion rejection, owner status payload/role/ownership checks |
+| `tests/Feature/OwnerDashboardWebTest.php` | 6 | Owner Blade dashboard stats, venue cards, commission hints, status filters and links; filtered/empty/invalid status views; rejected venue notice and fallback reason; login/role gates; booking detail commission visibility and reference `404` |
+| `tests/Feature/ExampleTest.php` + `tests/Unit/ExampleTest.php` | 2 | Protected endpoint requires authentication; framework unit placeholder |
+| **Total** | **35** | **477 assertions** |
+
+The feature suite is safe to run alongside the development server: it never writes to `futsal_booking`.
 
 ---
 
@@ -160,16 +205,16 @@ Because the suite writes data, always reseed before publishing a result and rese
 |---|---|---|---|---|
 | R1 | Customer registration, login and role-based access | Laravel session + SHA-256 bearer tokens; `customer`, `owner`, `admin` roles | Newman `00`, `05`; TC-01–06 | Met |
 | R2 | Search and browse futsal venues | Public venue list, search, city filter and detail page | Newman `01`; TC-07–08 | Met |
-| R3 | Check court availability by date | 30-minute slot generator driven by operating hours, price bands and existing bookings | Newman `01`; TC-09–11 | Met |
-| R4 | Book a court and prevent double booking | Transactional slot hold with expiry and overlap check | Newman `02`; TC-12–13 | Met |
+| R3 | Check court availability by date | 30-minute slot generator driven by operating hours, price bands and existing bookings | Newman `01`; PHPUnit `BookingWorkflowTest`; TC-09–14, TC-58–59 | Met |
+| R4 | Book a court and prevent double booking | Transactional slot hold with expiry and overlap check | Newman `02`; PHPUnit `BookingWorkflowTest`; TC-15–17, TC-21 | Met |
 | R5 | Online payment and commission | Mock gateway, verified callback, commission snapshot per booking | Newman `02`; TC-14–15 | Met (mock) |
-| R6 | Owner venue, court and schedule management | Owner dashboard; create/edit venue, court and pricing; seven-day opening hours | Newman `03`; TC-21–29 | Met |
+| R6 | Owner venue, court and schedule management | Owner dashboard; create/edit venue, court and pricing; seven-day opening hours; booking status operations | Newman `03`; PHPUnit owner feature tests; TC-24–34, TC-48–57, TC-60 | Met |
 | R7 | Admin approval and platform management | Venue approval, user moderation, global and per-venue commission | Newman `04`; TC-31–35 | Met |
-| R8 | REST API and documented contract | JSON API with consistent envelopes; `docs/api.md`; Postman collection | Full Newman run; API reference | Met |
-| R9 | Input validation and security | Server-side validation, ownership checks, CSRF, hashed passwords and tokens | TC-04–06, TC-17, TC-37 | Met |
+| R8 | REST API and documented contract | JSON API with consistent envelopes; `docs/api.md`; Postman collection | Full Newman run; PHPUnit API tests; API reference | Met |
+| R9 | Input validation and security | Server-side validation, ownership checks, CSRF, hashed passwords and tokens | TC-04–06, TC-17, TC-37, TC-48–60; PHPUnit validation and isolation tests | Met |
 | R10 | Responsive and usable interface | Shared design system, breakpoints down to mobile, inline feedback | Section 7; TC-38–40 | Met with minor findings |
 | R11 | Acceptable local performance | Indexed schema, eager-loaded dashboard data, local baseline recorded | Section 8 | Met for prototype scale |
-| R12 | Test evidence for the report | This document + Newman collection and environment | This document | Met |
+| R12 | Test evidence for the report | This document + PHPUnit suite + Newman collection and environment | This document | Met |
 
 ---
 
@@ -251,6 +296,24 @@ Because the suite writes data, always reseed before publishing a result and rese
 | TC-45 | Inspect SQL access | Eloquent/query builder with bound parameters; no user input concatenated into SQL | Pass (review) |
 | TC-46 | Verify password and token storage | Passwords hashed with bcrypt; bearer tokens stored as SHA-256 hashes | Pass (review) |
 | TC-47 | Check commission history behaviour | Booking stores its own rate/amount at payment; later overrides do not rewrite history | Pass |
+
+### 6.7 Owner dashboard and automation additions (25 December 2026)
+
+| ID | Test case | Expected result | Result |
+|---|---|---|---|
+| TC-48 | Open owner dashboard as the seeded owner and as the second owner | First owner sees stats (4 total / 2 upcoming / 1 pending / gross 4800 / commission 540 / net 4260), 3 venues and 4 own bookings only; second owner sees venue 3 and booking 4 only | Pass |
+| TC-49 | Filter `/api/owner/bookings` by each valid status and by an invalid status | Only matching statuses returned and count matches; invalid status returns `422 VALIDATION_ERROR` with `details.status` | Pass |
+| TC-50 | Open `/owner/dashboard` with `?status=pending`, `?status=completed` and an invalid status | Pending renders 1 booking and active chip; completed shows empty state and reset link; invalid status falls back to all 4 without leaking invalid text | Pass |
+| TC-51 | Create a venue with padded name/address/city, whitespace description, mixed-case email and blank phone | `201`; trimmed values; description/phone `null`; lowercase email; unique slug; status `pending` | Pass |
+| TC-52 | Update a venue's name and optional fields; send a partial update; attempt duplicate slug name | Name/optional values trimmed and normalised; slug regenerated only when trimmed name differs; duplicate name receives unique suffix; partial update keeps name/slug | Pass |
+| TC-53 | Submit blank required venue/court fields, malformed email, unknown court type or negative hourly rate | `422 VALIDATION_ERROR` with field-level `details`; database unchanged | Pass |
+| TC-54 | Add or rename a court to a name already used at the same venue; use the same name at another venue | Same-venue duplicate returns `409 COURT_EXISTS`; same name at another venue returns `201` | Pass |
+| TC-55 | Owner 1 targets owner 2 venue/court/pricing; owner 2 targets owner 1 booking | Cross-owner venue/court/pricing returns `404`; cross-owner booking returns `403 FORBIDDEN`; no data changes | Pass |
+| TC-56 | Mark a confirmed booking completed, then retry completion/cancellation; try completing pending or cancelled booking | First completion `200` with commission `earned`; follow-ups return `409 INVALID_STATUS`; pending cannot be completed without changing slots/status | Pass |
+| TC-57 | Cancel pending and confirmed bookings as owner | Pending cancel releases slots and keeps commission `pending`; confirmed cancel releases slots and reverses earned commission while retaining amount; repeated cancel `409`; stats recomputed from remaining earned commission | Pass |
+| TC-58 | Request availability for seeded booked slots | MariaDB `HH:MM:SS` values normalised: court 1 tomorrow `18:00`/`18:30` and court 3 `+2 days` `19:00`/`19:30`/`20:00` return `available: false, reason: "booked"` | Pass |
+| TC-59 | Customer cancels a confirmed booking and availability is requested again | Slots are released from `booking_slots`; same slots return `available: true, reason: null`; other paid slot remains booked | Pass |
+| TC-60 | Render rejected venue notice, owner dashboard auth gates and booking detail commission visibility | Rejection reason or fallback shown; guest redirected to login; customer/admin get `403`; owning owner sees commission figures, customer does not; other owner's reference `403`; unknown reference `404` | Pass |
 
 ---
 
@@ -346,19 +409,20 @@ Observations:
 | L5 | Scale | Owner dashboard renders all venues and forms in one document | Slower with a large portfolio | Paginate/lazy-load in production |
 | L6 | Operations | No rate limiting, queue worker or production web server configuration | Not production-hardened | Out of scope for prototype |
 | L7 | Commission audit | Only the current override is stored; changes are not written to an audit log | Cannot reconstruct who changed a rate and when | Future work |
-| L8 | Repository | No GitHub remote configured | Submission/hosting step still pending | Action required by author |
+| L8 | Repository | No GitHub remote configured | Submission/hosting step still pending | Resolved — `origin` configured to `https://github.com/Ghaitee/Final_Year_Project.git`; weekly commits pushed to `main` |
+| L9 | Availability | Booked slots could appear free on MariaDB because `TIME` values are returned as `HH:MM:SS` while availability slot keys use `HH:MM` | Players could attempt to book already-held slots | Resolved 25 Dec 2026 in `BookingRepository::bookedSlotStarts()`; covered by TC-58/TC-59 and Newman |
 
-No functional defects were observed in the latest automated run.
+The latest automated runs (35 PHPUnit tests / 477 assertions and 62 Newman requests / 176 assertions) completed with zero failures. The one functional defect found while preparing this week's work (L9) was fixed and covered by regression assertions; the seeded development database was rebuilt with the Laravel schema because it still contained the legacy custom-PHP schema.
 
 ---
 
 ## 10. Reproduction and evidence checklist
 
-1. Confirm `.env` points at the local MariaDB database.
-2. Rebuild and seed:
+1. Confirm `.env` points at the local MariaDB development database (`futsal_booking`).
+2. Rebuild and seed the development database (required when legacy prototype schema or tables exist):
 
    ```powershell
-   php artisan migrate:fresh --seed
+   php artisan migrate:fresh --seed --force
    ```
 
 3. Start the application:
@@ -367,7 +431,14 @@ No functional defects were observed in the latest automated run.
    php artisan serve --host=127.0.0.1 --port=8000
    ```
 
-4. Run the API suite and retain the console output:
+4. Run the PHPUnit feature suite (uses `futsal_booking_test`; the development database is untouched):
+
+   ```powershell
+   php artisan test --colors=never
+   ```
+
+   Confirm `Tests: 35 passed (477 assertions)` and 0 failures.
+5. Run the API suite and retain the console output:
 
    ```powershell
    npx --yes newman run "postman\MaiDaan.postman_collection.json" `
@@ -375,36 +446,39 @@ No functional defects were observed in the latest automated run.
      --reporters cli --reporter-cli-no-banner
    ```
 
-5. Confirm `requests: 49`, `assertions: 133`, `failures: 0`.
-6. Reseed to restore demo data:
+6. Confirm `requests: 62`, `assertions: 176`, `failures: 0`.
+7. Reseed to restore demo data:
 
    ```powershell
    php artisan db:seed --force
    ```
 
-7. For the browser checks, log in with the demo buttons on `/login` and open:
-   - `/owner/dashboard` → **Opening hours** and **Edit venue details**
+8. For the browser checks, log in with the demo buttons on `/login` and open:
+   - `/owner/dashboard` → **Opening hours**, **Edit venue details**, status filter chips and a booking **View** link
+   - `/bookings/FB-DEMO-0001` → commission breakdown for the owning owner
    - `/admin/dashboard` → the **Rate** column in venue performance
-8. For Lighthouse, open the page in Chromium DevTools and run an Accessibility/Best Practices/SEO audit.
+9. For Lighthouse, open the page in Chromium DevTools and run an Accessibility/Best Practices/SEO audit.
 
 ### Evidence summary
 
 | Evidence | Location / result |
 |---|---|
+| PHPUnit feature suite | `tests/Feature` + `tests/Unit`; 35 tests, 477 assertions, 0 failures on `futsal_booking_test` |
+| Weekly log book | `docs/logbook/2026-12-25-owner-dashboard.md` |
 | Postman collection | `postman/MaiDaan.postman_collection.json` |
 | Postman environment | `postman/MaiDaan-Local.postman_environment.json` |
 | Collection generator | `postman/build.php` |
-| Latest Newman run | 49 requests, 133 assertions, 0 failures, 6.8 s |
+| Latest Newman run | 62 requests, 176 assertions, 0 failures, 10.7 s |
 | API contract | `docs/api.md` |
 | Database design | `docs/database-design.md` |
-| Browser walkthrough | Owner hours form and admin commission form submitted successfully on 11 Dec 2026 |
-| Accessibility audit | Lighthouse 94–96 accessibility, 100 best practices, 100 SEO |
+| Browser walkthrough | Owner hours form and admin commission form submitted successfully on 11 Dec 2026; owner dashboard, filters and booking detail verified 25 Dec 2026 |
+| Accessibility audit | Lighthouse 94–96 accessibility, 100 best practices, 100 SEO (11 Dec 2026 baseline) |
 | Performance baseline | Section 8.1 |
 
 ---
 
 ## 11. Conclusion
 
-The implemented prototype satisfies the functional scope described in the proposal: customers can discover venues and book courts, the mock payment flow confirms bookings and records commission, owners can manage venues, courts, prices and weekly schedules, and administrators can approve venues, moderate accounts and control commission at platform and venue level. The automated regression suite passes cleanly with 49 requests and 133 assertions.
+The implemented prototype satisfies the functional scope described in the proposal: customers can discover venues and book courts, the mock payment flow confirms bookings and records commission, owners can manage venues, courts, prices, weekly schedules and booking transitions, and administrators can approve venues, moderate accounts and control commission at platform and venue level. The automated evidence passes cleanly with 35 PHPUnit tests (477 assertions) and 62 Newman requests (176 assertions), with zero failures.
 
 The remaining gaps are documented rather than hidden: live wallet integration awaits sandbox credentials, cancellation policy and commission auditing are future work, and the usability evidence is heuristic rather than a formal user study. Within those constraints, the implementation is stable, reproducible and ready for demonstration.

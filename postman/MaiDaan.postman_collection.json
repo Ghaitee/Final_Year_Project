@@ -241,6 +241,52 @@
                     ]
                 },
                 {
+                    "name": "Login second venue owner",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/auth/login",
+                        "description": "Seeded second venue-owner account used for cross-owner isolation checks.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"{{owner2Email}}\",\n    \"password\": \"{{owner2Password}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('second venue owner role', () => pm.expect(body.data.user.role).to.eql('owner'));",
+                                    "pm.test('second owner home', () => pm.expect(body.data.home).to.eql('/owner/dashboard'));",
+                                    "",
+                                    "if (body.data && body.data.token) {",
+                                    "    pm.environment.set('owner2Token', body.data.token);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Current user",
                     "request": {
                         "method": "GET",
@@ -870,6 +916,41 @@
                     ]
                 },
                 {
+                    "name": "Cancelled slot is available again",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/courts/{{courtId}}/availability?date={{bookingDate}}",
+                        "description": "Re-reads availability after cancellation: the cancelled slot is free while the paid slot stays booked."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const availability = pm.response.json().data;",
+                                    "const cancelStart = pm.environment.get('cancelStartTime');",
+                                    "const paidStart = pm.environment.get('startTime');",
+                                    "const cancelSlot = availability.slots.find((slot) => slot.start_time === cancelStart);",
+                                    "const paidSlot = availability.slots.find((slot) => slot.start_time === paidStart);",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('cancelled slot is available again', () => pm.expect(cancelSlot.available).to.be.true);",
+                                    "pm.test('cancelled slot reason cleared', () => pm.expect(cancelSlot.reason).to.be.null);",
+                                    "pm.test('paid slot remains unavailable', () => pm.expect(paidSlot.available).to.be.false);",
+                                    "pm.test('paid slot reason is booked', () => pm.expect(paidSlot.reason).to.eql('booked'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Double booking is rejected",
                     "request": {
                         "method": "POST",
@@ -1030,6 +1111,53 @@
                     ]
                 },
                 {
+                    "name": "Venue validation rejects blank required fields",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues",
+                        "description": "Blank name/address/city and malformed email return structured 422 details.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"   \",\n    \"address\": \"\",\n    \"city\": \"\",\n    \"email\": \"not-an-email\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                                    "pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));",
+                                    "pm.test('all invalid fields listed', () => {",
+                                    "    pm.expect(body.error.details).to.have.property('name');",
+                                    "    pm.expect(body.error.details).to.have.property('address');",
+                                    "    pm.expect(body.error.details).to.have.property('city');",
+                                    "    pm.expect(body.error.details).to.have.property('email');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Create venue",
                     "request": {
                         "method": "POST",
@@ -1109,6 +1237,95 @@
                                     "",
                                     "pm.test('200 OK', () => pm.response.to.have.status(200));",
                                     "pm.test('description updated', () => pm.expect(body.data.venue.description).to.eql('Updated by Postman after creation.'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update venue name trims fields and regenerates slug",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues/{{newVenueId}}",
+                        "description": "Trims the new name, lowercases the email, clears a blank phone and regenerates the slug.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"  Postman Arena Renamed  \",\n    \"email\": \"  POSTMAN-RENAMED@MAIDAAN.TEST  \",\n    \"phone\": \"   \"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const venue = body.data.venue;",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('name trimmed', () => pm.expect(venue.name).to.eql('Postman Arena Renamed'));",
+                                    "pm.test('slug regenerated from new name', () => pm.expect(venue.slug).to.match(/^postman-arena-renamed(-\\d+)?$/));",
+                                    "pm.test('email normalized to lowercase', () => pm.expect(venue.email).to.eql('postman-renamed@maidaan.test'));",
+                                    "pm.test('blank optional phone becomes null', () => pm.expect(venue.phone).to.be.null);",
+                                    "",
+                                    "pm.environment.set('newVenueSlug', venue.slug);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Venue update rejects blank address",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues/{{newVenueId}}",
+                        "description": "Required fields supplied on update cannot be blank.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"address\": \"   \"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                                    "pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));",
+                                    "pm.test('address error returned', () => pm.expect(body.error.details).to.have.property('address'));"
                                 ]
                             }
                         }
@@ -1286,6 +1503,47 @@
                     ]
                 },
                 {
+                    "name": "Duplicate court name at same venue rejected",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues/{{newVenueId}}/courts",
+                        "description": "Court names are unique per venue; the renamed court name collides with the existing row.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Postman Court Renamed\",\n    \"court_type\": \"indoor\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                                    "pm.test('COURT_EXISTS code', () => pm.expect(body.error.code).to.eql('COURT_EXISTS'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Update pricing rule",
                     "request": {
                         "method": "PATCH",
@@ -1356,6 +1614,115 @@
                     ]
                 },
                 {
+                    "name": "Owner bookings filtered by confirmed status",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings?status=confirmed",
+                        "description": "Status filter returns only confirmed bookings, including the newly paid one."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const reference = pm.environment.get('bookingReference');",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('count matches returned list', () => pm.expect(body.data.count).to.eql(body.data.bookings.length));",
+                                    "pm.test('only confirmed bookings returned', () => {",
+                                    "    pm.expect(body.data.bookings.every((booking) => booking.status === 'confirmed')).to.be.true;",
+                                    "});",
+                                    "pm.test('new paid booking is present', () => {",
+                                    "    pm.expect(body.data.bookings.some((booking) => booking.reference === reference)).to.be.true;",
+                                    "});",
+                                    "pm.test('pending seed booking excluded', () => pm.expect(body.data.bookings.some((booking) => booking.reference === 'FB-DEMO-0003')).to.be.false);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Owner bookings rejects invalid status filter",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings?status=refunded",
+                        "description": "Unknown status values fail validation instead of silently listing everything."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                                    "pm.test('VALIDATION_ERROR code', () => pm.expect(body.error.code).to.eql('VALIDATION_ERROR'));",
+                                    "pm.test('status error returned', () => pm.expect(body.error.details).to.have.property('status'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Owner cancels seeded pending booking",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings/3",
+                        "description": "Cancels the seeded pending booking owned by the first owner and checks the timestamp.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"status\": \"cancelled\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('seeded pending booking cancelled', () => pm.expect(body.data.booking.reference).to.eql('FB-DEMO-0003'));",
+                                    "pm.test('status cancelled', () => pm.expect(body.data.booking.status).to.eql('cancelled'));",
+                                    "pm.test('cancelled_at recorded', () => pm.expect(body.data.booking.cancelled_at).to.be.a('string'));",
+                                    "pm.test('pending booking keeps unearned commission', () => pm.expect(body.data.booking.commission_status).to.eql('pending'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Mark paid booking completed",
                     "request": {
                         "method": "PATCH",
@@ -1391,6 +1758,47 @@
                                     "",
                                     "pm.test('200 OK', () => pm.response.to.have.status(200));",
                                     "pm.test('booking completed', () => pm.expect(body.data.booking.status).to.eql('completed'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Completed booking cannot be cancelled",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings/{{bookingId}}",
+                        "description": "Completed bookings are terminal for the owner status endpoint.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"status\": \"cancelled\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                                    "pm.test('INVALID_STATUS code', () => pm.expect(body.error.code).to.eql('INVALID_STATUS'));"
                                 ]
                             }
                         }
@@ -1968,6 +2376,152 @@
                                     "",
                                     "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
                                     "pm.test('VENUE_NOT_FOUND code', () => pm.expect(body.error.code).to.eql('VENUE_NOT_FOUND'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Second owner sees only own bookings",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings",
+                        "description": "Owner 2 only sees bookings for venues they own (venue 3).",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{owner2Token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const firstOwnerReference = pm.environment.get('bookingReference');",
+                                    "",
+                                    "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                                    "pm.test('booking list scoped to second owner', () => {",
+                                    "    pm.expect(body.data.bookings.every((booking) => Number(booking.venue_id) === 3)).to.be.true;",
+                                    "});",
+                                    "pm.test('first owner booking hidden', () => {",
+                                    "    pm.expect(body.data.bookings.some((booking) => booking.reference === firstOwnerReference)).to.be.false;",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Second owner cannot update first owner venue",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/venues/{{newVenueId}}",
+                        "description": "Ownership check returns 404 without leaking the other owner venue.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Taken over\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{owner2Token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                                    "pm.test('VENUE_NOT_FOUND code', () => pm.expect(body.error.code).to.eql('VENUE_NOT_FOUND'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Second owner cannot cancel first owner booking",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/owner/bookings/{{bookingId}}",
+                        "description": "Ownership check rejects managing bookings at another owner venue.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"status\": \"cancelled\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{owner2Token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "",
+                                    "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                                    "pm.test('FORBIDDEN code', () => pm.expect(body.error.code).to.eql('FORBIDDEN'));"
                                 ]
                             }
                         }

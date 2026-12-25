@@ -49,10 +49,10 @@ final class OwnerController extends ApiController
             $data = $request->all();
             $validator = Validator::make($data, [
                 'name' => ['required', 'string', 'max:160'],
-                'description' => ['nullable', 'max:3000'],
+                'description' => ['nullable', 'string', 'max:3000'],
                 'address' => ['required', 'string', 'max:255'],
                 'city' => ['required', 'string', 'max:80'],
-                'phone' => ['nullable', 'max:30'],
+                'phone' => ['nullable', 'string', 'max:30'],
                 'email' => ['nullable', 'email', 'max:190'],
             ]);
 
@@ -65,15 +65,20 @@ final class OwnerController extends ApiController
                 );
             }
 
+            $name = trim((string) $data['name']);
+            $phone = isset($data['phone']) ? trim((string) $data['phone']) : '';
+            $email = isset($data['email']) ? trim((string) $data['email']) : '';
+            $description = isset($data['description']) ? trim((string) $data['description']) : '';
+
             $venueId = VenueRepository::create([
                 'owner_id' => (int) $user['id'],
-                'name' => $data['name'],
-                'slug' => VenueRepository::uniqueSlug((string) $data['name']),
-                'description' => $data['description'] ?? null,
-                'address' => $data['address'],
-                'city' => $data['city'],
-                'phone' => $data['phone'] ?? null,
-                'email' => $data['email'] ?? null,
+                'name' => $name,
+                'slug' => VenueRepository::uniqueSlug($name),
+                'description' => $description !== '' ? $description : null,
+                'address' => trim((string) $data['address']),
+                'city' => trim((string) $data['city']),
+                'phone' => $phone !== '' ? $phone : null,
+                'email' => $email !== '' ? mb_strtolower($email) : null,
                 'cover_image_url' => '/assets/img/venue-1.jpg',
                 'approval_status' => 'pending',
             ]);
@@ -100,11 +105,11 @@ final class OwnerController extends ApiController
 
             $data = $request->all();
             $validator = Validator::make($data, [
-                'name' => ['sometimes', 'string', 'max:160'],
-                'description' => ['nullable', 'max:3000'],
-                'address' => ['sometimes', 'string', 'max:255'],
-                'city' => ['sometimes', 'string', 'max:80'],
-                'phone' => ['nullable', 'max:30'],
+                'name' => ['sometimes', 'required', 'string', 'max:160'],
+                'description' => ['nullable', 'string', 'max:3000'],
+                'address' => ['sometimes', 'required', 'string', 'max:255'],
+                'city' => ['sometimes', 'required', 'string', 'max:80'],
+                'phone' => ['nullable', 'string', 'max:30'],
                 'email' => ['nullable', 'email', 'max:190'],
                 'cover_image_url' => ['nullable', 'string', 'max:500'],
             ]);
@@ -120,13 +125,24 @@ final class OwnerController extends ApiController
 
             $update = array_intersect_key($data, array_flip(['name', 'description', 'address', 'city', 'phone', 'email', 'cover_image_url']));
 
-            foreach (['description', 'phone', 'email', 'cover_image_url'] as $nullable) {
-                if (array_key_exists($nullable, $update) && trim((string) $update[$nullable]) === '') {
-                    $update[$nullable] = null;
+            foreach (['name', 'address', 'city'] as $required) {
+                if (array_key_exists($required, $update) && is_string($update[$required])) {
+                    $update[$required] = trim($update[$required]);
                 }
             }
 
-            if (isset($update['name']) && trim((string) $update['name']) !== $venue['name']) {
+            foreach (['description', 'phone', 'email', 'cover_image_url'] as $nullable) {
+                if (array_key_exists($nullable, $update)) {
+                    $value = $update[$nullable];
+                    $update[$nullable] = $value === null || trim((string) $value) === '' ? null : trim((string) $value);
+                }
+            }
+
+            if (isset($update['email']) && $update['email'] !== null) {
+                $update['email'] = mb_strtolower($update['email']);
+            }
+
+            if (isset($update['name']) && $update['name'] !== '' && $update['name'] !== $venue['name']) {
                 $update['slug'] = VenueRepository::uniqueSlug((string) $update['name']);
             }
 
@@ -194,7 +210,7 @@ final class OwnerController extends ApiController
 
             $data = $request->all();
             $validator = Validator::make($data, [
-                'name' => ['sometimes', 'string', 'max:100'],
+                'name' => ['sometimes', 'required', 'string', 'max:100'],
                 'court_type' => ['sometimes', 'in:indoor,outdoor'],
                 'status' => ['sometimes', 'in:active,inactive'],
             ]);
@@ -208,7 +224,21 @@ final class OwnerController extends ApiController
                 );
             }
 
-            CourtRepository::update((int) $id, array_intersect_key($data, array_flip(['name', 'court_type', 'status'])));
+            $update = array_intersect_key($data, array_flip(['name', 'court_type', 'status']));
+
+            if (isset($update['name'])) {
+                $update['name'] = trim((string) $update['name']);
+            }
+
+            try {
+                CourtRepository::update((int) $id, $update);
+            } catch (QueryException $exception) {
+                if ((string) $exception->getCode() === '23000') {
+                    throw new ApiException('COURT_EXISTS', 'A court with that name already exists at this venue.', 409);
+                }
+
+                throw $exception;
+            }
 
             return ['court' => CourtRepository::find((int) $id)];
         }, 200, 'Court updated.');
@@ -357,6 +387,16 @@ final class OwnerController extends ApiController
         return $this->respond(static function () use ($request): array {
             $user = ApiAuth::require($request, ['owner']);
             $status = trim((string) $request->query('status', ''));
+
+            if ($status !== '' && ! in_array($status, ['pending', 'confirmed', 'completed', 'cancelled', 'expired'], true)) {
+                throw new ApiException(
+                    'VALIDATION_ERROR',
+                    'Choose a valid booking status.',
+                    422,
+                    ['status' => ['The status must be one of: pending, confirmed, completed, cancelled, expired.']]
+                );
+            }
+
             $bookings = BookingRepository::forOwner((int) $user['id'], 200, $status);
 
             return ['bookings' => $bookings, 'count' => count($bookings)];

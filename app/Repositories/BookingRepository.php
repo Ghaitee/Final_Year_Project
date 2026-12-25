@@ -102,7 +102,11 @@ final class BookingRepository
             [$courtId, $date]
         );
 
-        return array_map('strval', array_column(array_map(static fn (object $row): array => (array) $row, $rows), 'slot_start'));
+        // MariaDB returns TIME columns as HH:MM:SS; availability keys use HH:MM.
+        return array_map(
+            static fn (object $row): string => substr((string) $row->slot_start, 0, 5),
+            $rows
+        );
     }
 
     /**

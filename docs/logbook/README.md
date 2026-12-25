@@ -5,6 +5,7 @@ This folder links each week's supervisor-assigned work to the implementation, te
 | Week ending | Focus | Entry |
 |---|---|---|
 | 11 December 2026 | Authentication, admin and user modules | [2026-12-11-auth-admin-user.md](2026-12-11-auth-admin-user.md) |
+| 25 December 2026 | Venue owner dashboard, management workflows and automated tests | [2026-12-25-owner-dashboard.md](2026-12-25-owner-dashboard.md) |
 
 ## How to use this folder
 

@@ -9,6 +9,7 @@ use App\Repositories\BookingRepository;
 use App\Repositories\SettingRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\VenueRepository;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 final class DashboardController extends Controller
@@ -49,11 +50,19 @@ final class DashboardController extends Controller
         ]);
     }
 
-    public function owner(): View
+    public function owner(Request $request): View
     {
         $user = require_web_user(['owner']);
         BookingRepository::expireHolds();
-        $bookings = BookingRepository::forOwner((int) $user['id'], 50);
+
+        $statuses = ['pending', 'confirmed', 'completed', 'cancelled', 'expired'];
+        $statusFilter = trim((string) $request->query('status', ''));
+
+        if (! in_array($statusFilter, $statuses, true)) {
+            $statusFilter = '';
+        }
+
+        $bookings = BookingRepository::forOwner((int) $user['id'], 50, $statusFilter);
         $venues = VenueRepository::forOwner((int) $user['id']);
 
         return view('dashboard.owner', [
@@ -61,6 +70,8 @@ final class DashboardController extends Controller
             'stats' => BookingRepository::ownerStats((int) $user['id']),
             'venues' => $venues,
             'bookings' => $bookings,
+            'statusFilter' => $statusFilter,
+            'statuses' => $statuses,
             'commissionRate' => SettingRepository::commissionRate(),
         ]);
     }

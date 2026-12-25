@@ -9,7 +9,7 @@ A web-based futsal court booking and management system built as the practical ar
 | **College** | Biratnagar International College |
 | **Supervisor** | Bishal Jimee |
 | **Stack** | PHP 8.5, Laravel 13, MySQL/MariaDB, Blade, HTML5, CSS3, vanilla JavaScript |
-| **API testing** | Postman collection + local environment, verified with Newman |
+| **Automated tests** | PHPUnit feature suite (35 tests / 477 assertions) + Postman collection verified with Newman (62 requests / 176 assertions) |
 
 The application gives players a live availability and checkout flow, gives venue owners a management studio, and gives the platform administrator an approval and moderation console.
 
@@ -17,13 +17,14 @@ The application gives players a live availability and checkout flow, gives venue
 
 ## 1. Log book deliverables covered
 
-The current log book entry asked for three things. All three are implemented in this repository:
+Weekly evidence is kept in [`docs/logbook/`](docs/logbook/README.md), linking each week's assigned modules to the implementation and tests:
 
-| Log book task | Where it lives |
-|---|---|
-| **Make templates and design for the database** | Blade templates in `resources/views/`, the design system in `public/assets/css/`, the schema as Laravel migrations in `database/migrations/`, the demo data in `database/seeders/DatabaseSeeder.php`, and the written design in [`docs/database-design.md`](docs/database-design.md). |
-| **Initialise the backend** | Laravel application: routes in `routes/`, API and web controllers in `app/Http/Controllers/`, models in `app/Models/`, repositories in `app/Repositories/`, business services in `app/Services/`, middleware in `app/Http/Middleware/`. |
-| **Initialise Postman for API testing** | Importable collection and environment in `postman/`, with captured tokens/IDs, positive and negative assertions, and a documented Newman command. See [`docs/api.md`](docs/api.md). |
+| Week ending | Focus | Entry |
+|---|---|---|
+| 11 December 2026 | Authentication, admin and user modules | [`docs/logbook/2026-12-11-auth-admin-user.md`](docs/logbook/2026-12-11-auth-admin-user.md) |
+| 25 December 2026 | Venue owner dashboard, management workflows and automated tests | [`docs/logbook/2026-12-25-owner-dashboard.md`](docs/logbook/2026-12-25-owner-dashboard.md) |
+
+Core project artefacts remain in `resources/views/` (Blade templates), `public/assets/css/` (design system), `app/` (controllers, models, repositories, services, middleware), `database/migrations/` and `database/seeders/DatabaseSeeder.php`, `postman/` (collection, environment and generator), `tests/` (PHPUnit feature suite) and the reference docs in [`docs/`](docs/).
 
 ---
 
@@ -40,12 +41,13 @@ The current log book entry asked for three things. All three are implemented in 
 
 ### Venue owners
 - Owner dashboard with net earnings, gross booking value, commission paid and upcoming bookings.
-- Manage a portfolio of venues (create new venues for admin approval, edit details and cover image).
+- Filter owned bookings by status, open any booking detail, mark confirmed bookings completed or cancel pending/confirmed bookings (cancel releases slots and reverses earned commission).
+- Manage a portfolio of venues (create new venues for admin approval, edit details and cover image); rejected venues show the admin's rejection reason.
+- See whether each venue uses a commission override or the platform default.
 - Add and edit courts, including type and active/inactive status.
 - Add and edit 30-minute pricing rules.
 - Edit the seven-day opening-hours schedule; closed days produce no availability.
 - See bookings across all owned venues.
-- Mark confirmed bookings as completed or cancel them (with commission reversal).
 
 ### Platform administrator
 - Platform stats: commission earned, gross booking value, total bookings, venue counts.
@@ -64,6 +66,8 @@ The current log book entry asked for three things. All three are implemented in 
 - Server-calculated totals, prices, commission and net amounts.
 - Database-enforced double-booking prevention through the `booking_slots` composite primary key.
 - Structured JSON errors with validation details.
+- Availability excludes booked slots correctly on MariaDB (`HH:MM:SS` normalized to `HH:MM` before matching slot keys).
+- PHPUnit feature suite (35 tests, 477 assertions) running against a dedicated MySQL/MariaDB test database (`futsal_booking_test`).
 - Responsive layouts for desktop, tablet and mobile.
 
 ---
@@ -110,7 +114,7 @@ Adjust `DB_*` values in `.env` if your database credentials differ.
 php artisan migrate --seed
 ```
 
-> **Warning:** the seeder truncates the MaiDaan tables. Run it only on a development machine. Use `php artisan db:wipe` first if the database contains legacy tables from the earlier prototype.
+> **Warning:** the seeder truncates the MaiDaan tables. Run it only on a development machine. If the database still contains legacy tables or schema from the earlier custom-PHP prototype, rebuild it once with `php artisan migrate:fresh --seed --force`.
 
 Expected output ends with:
 
@@ -188,10 +192,10 @@ Run the folders **in order** with the Collection Runner:
 5. `04 · Platform admin`
 6. `05 · Negative & role checks`
 
-The collection writes these values into the active environment as it runs: bearer tokens, venue slug, court ID, booking date, availability slots, booking reference/ID, payment ID, owner venue/court IDs, and the admin moderation target.
+The collection writes these values into the active environment as it runs: bearer tokens (including the second owner), venue slug, court ID, booking date, availability slots, booking reference/ID, payment ID, owner venue/court IDs, and the admin moderation target.
 
 ### Expected result
-The collection contains **49 requests** and **133 assertions**. A clean run finishes with **0 failures**. See [`docs/testing.md`](docs/testing.md) for the latest run, requirement traceability and the usability/performance checklist.
+The collection contains **62 requests** and **176 assertions**. A clean run finishes with **0 failures**. See [`docs/testing.md`](docs/testing.md) for the latest run, requirement traceability and the usability/performance checklist.
 
 ### Command line (Newman)
 ```powershell
@@ -200,7 +204,7 @@ npx newman run postman/MaiDaan.postman_collection.json `
   --reporters cli
 ```
 
-The Postman run creates a throwaway player, a booking, a cancellation and a test venue, and exercises venue/court/pricing edits, opening hours and per-venue commission overrides. Run `php artisan db:seed` afterwards to restore the clean demo dataset.
+The Postman run creates a throwaway player, a booking, a cancellation and a test venue, and exercises venue/court/pricing edits, opening hours, per-venue commission overrides, owner booking status transitions and cross-owner isolation checks. Run `php artisan db:seed` afterwards to restore the clean demo dataset.
 
 ### Rebuilding the collection
 `postman/build.php` is the source of truth for the collection and environment. After editing it:
@@ -211,7 +215,35 @@ php postman/build.php
 
 ---
 
-## 6. Payment integration status
+## 6. PHPUnit feature suite
+
+The repository includes a PHPUnit feature suite that runs against a dedicated MySQL/MariaDB database, `futsal_booking_test`, so the development database `futsal_booking` is never touched by tests.
+
+- Configuration: `phpunit.xml`, `.env.testing`, `tests/bootstrap.php`
+- Base class: `tests/TestCase.php` (migrates the test schema, seeds demo data and refuses to run unless the connection is MySQL on `futsal_booking_test`)
+- Coverage:
+  - `tests/Feature/OwnerDashboardApiTest.php` — role guards, scoped stats/venues/bookings, status filter and invalid filter.
+  - `tests/Feature/OwnerVenueManagementTest.php` — venue/court/pricing/hours validation, field normalisation, duplicate courts, unique/regenerated slugs and cross-owner isolation.
+  - `tests/Feature/BookingWorkflowTest.php` — booked-slot availability regression, cancellation slot release, completed-booking lock, commission reversal and role rules.
+  - `tests/Feature/OwnerDashboardWebTest.php` — Blade rendering, filter state, invalid-status fallback, rejection notice, login/role gates and booking-detail commission visibility.
+
+Run the suite:
+
+```powershell
+php artisan test
+```
+
+Expected result on a clean checkout (after `composer install` and with MariaDB/MySQL running):
+
+```text
+Tests:    35 passed (477 assertions)
+```
+
+`tests/bootstrap.php` creates `futsal_booking_test` on demand using the credentials in `.env.testing` (falling back to `.env`). Each test migrates and seeds the test database, so the production-like development database `futsal_booking` is left untouched.
+
+---
+
+## 7. Payment integration status
 
 The proposal specifies **eSewa/Khalti sandbox integration** in a later phase. No merchant credentials were supplied with this submission, so the production adapters are deliberately disabled and the application ships with a clearly labelled test gateway.
 
@@ -230,7 +262,7 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 
 ---
 
-## 7. Project structure
+## 8. Project structure
 
 ```text
 .
@@ -253,7 +285,8 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 ├── docs/
 │   ├── api.md                    API reference
 │   ├── database-design.md        data model and design rationale
-│   └── testing.md                test evidence and evaluation
+│   ├── testing.md                test evidence and evaluation
+│   └── logbook/                  weekly supervisor evidence entries
 ├── postman/
 │   ├── MaiDaan.postman_collection.json
 │   ├── MaiDaan-Local.postman_environment.json
@@ -265,15 +298,22 @@ The mock flow calls the same `PaymentService::completeMock()` transaction that a
 │   ├── api.php                   `/api/*`
 │   ├── web.php                   page routes
 │   └── console.php
+├── tests/
+│   ├── Feature/                  PHPUnit feature tests
+│   ├── Unit/                     PHPUnit unit tests
+│   ├── TestCase.php              test DB guard, seeding and auth helpers
+│   └── bootstrap.php             creates the test database on demand
 ├── .env.example
+├── .env.testing                  PHPUnit environment (`futsal_booking_test`)
 ├── artisan
 ├── composer.json
+├── phpunit.xml
 └── README.md
 ```
 
 ---
 
-## 8. Database in one minute
+## 9. Database in one minute
 
 The full data dictionary is in [`docs/database-design.md`](docs/database-design.md).
 
@@ -293,7 +333,7 @@ Two active bookings cannot write the same court/date/slot row, even if two reque
 
 ---
 
-## 9. Security notes
+## 10. Security notes
 
 - Passwords are hashed with Laravel's `Hash` facade (bcrypt by default).
 - API bearer tokens are random 256-bit values; only their SHA-256 hashes are stored.
@@ -309,19 +349,21 @@ Two active bookings cannot write the same court/date/slot row, even if two reque
 - No email/SMS notifications.
 - Refunds are recorded as `refunded` payment rows; automated gateway refunds are out of scope.
 - The mock gateway is for demonstration only and must be disabled in a production environment (`PAYMENT_MOCK_ENABLED=false`).
-- The project has no PHPUnit feature suite yet; the Postman collection is the current automated regression suite.
+- The PHPUnit suite requires a MySQL/MariaDB server (it exercises the same MySQL-specific SQL as the application) and runs only against the dedicated `futsal_booking_test` database.
 
 ---
 
-## 10. Useful commands
+## 11. Useful commands
 
 ```powershell
 # Rebuild demo data (destructive)
 php artisan db:seed
 
 # Rebuild schema and demo data from scratch
-php artisan db:wipe
-php artisan migrate --seed
+php artisan migrate:fresh --seed --force
+
+# Run the PHPUnit feature suite (uses futsal_booking_test, never the dev DB)
+php artisan test
 
 # Start the development server
 php artisan serve --host=127.0.0.1 --port=8000
@@ -340,7 +382,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/health
 
 ---
 
-## 11. Image credits
+## 12. Image credits
 
 The photographs in `public/assets/img/` are placeholder images used for academic demonstration and were resized for the layout. They were sourced from Wikimedia Commons. In particular, `venue-3.jpg` is a resized copy of **“Pistas de futsal del Complejo Deportivo Sur”** (CC BY-SA 4.0). The original file pages for the other placeholders were not retained during the build.
 
@@ -348,6 +390,6 @@ Before publishing or redistributing this project, replace the placeholders with 
 
 ---
 
-## 12. Academic note
+## 13. Academic note
 
 This repository is a student project submitted for **6CS007 Project and Professionalism**. The mock payment gateway and seeded accounts exist solely to demonstrate the workflows without live merchant credentials or real transactions.

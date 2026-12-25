@@ -85,12 +85,20 @@
                                             <div class="owner-venue__meta">
                                                 <span>{{ count($venue['courts']) }} courts</span>
                                                 <span>{{ $venue['min_price'] !== null ? 'From ' . money($venue['min_price']) . '/hr' : 'No pricing yet' }}</span>
+                                                <span class="owner-venue__commission">{{ $venue['commission_rate'] !== null ? 'Commission ' . number_format((float) $venue['commission_rate'], 2) . '% (venue override)' : 'Commission ' . number_format((float) $commissionRate, 2) . '% (platform default)' }}</span>
                                                 @if ($venue['approval_status'] === 'approved')
                                                     <a href="/venues/{{ $venue['slug'] }}" target="_blank" rel="noopener">View public page ↗</a>
                                                 @endif
                                             </div>
                                         </div>
                                     </div>
+
+                                    @if ($venue['approval_status'] === 'rejected')
+                                        <div class="venue-rejection" role="status">
+                                            <strong>Venue application rejected</strong>
+                                            <p>{{ $venue['rejection_reason'] ?: 'The platform admin did not provide a reason. Update the venue details or contact owner support.' }}</p>
+                                        </div>
+                                    @endif
 
                                     <div class="owner-venue__courts">
                                         @if ($venue['courts'] === [])
@@ -268,17 +276,30 @@
                         </form>
                     </details>
 
-                    <div class="panel">
+                    <div class="panel" id="bookings">
                         <div class="panel__head">
                             <div>
                                 <span class="eyebrow eyebrow--ink"><span class="eyebrow__dot"></span> Operations</span>
                                 <h2>Recent bookings</h2>
                             </div>
-                            <span class="badge badge--neutral">{{ count($bookings) }} loaded</span>
+                            <span class="badge badge--neutral">{{ count($bookings) }} {{ $statusFilter !== '' ? strtolower(status_label($statusFilter)) : '' }} {{ count($bookings) === 1 ? 'booking' : 'bookings' }}</span>
+                        </div>
+
+                        <div class="owner-filters" aria-label="Filter bookings by status">
+                            <a class="owner-filter {{ $statusFilter === '' ? 'is-active' : '' }}" href="/owner/dashboard#bookings">All</a>
+                            @foreach ($statuses as $status)
+                                <a class="owner-filter {{ $statusFilter === $status ? 'is-active' : '' }}" href="/owner/dashboard?status={{ $status }}#bookings">{{ status_label($status) }}</a>
+                            @endforeach
                         </div>
 
                         @if ($bookings === [])
-                            <p class="muted panel__empty">Bookings for your venues will appear here.</p>
+                            <p class="muted panel__empty">
+                                @if ($statusFilter !== '')
+                                    No {{ strtolower(status_label($statusFilter)) }} bookings found. <a class="owner-filter__reset" href="/owner/dashboard#bookings">Show all bookings</a>
+                                @else
+                                    Bookings for your venues will appear here.
+                                @endif
+                            </p>
                         @else
                             <div class="table-wrap">
                                 <table class="data-table">
@@ -293,12 +314,15 @@
                                                 <td class="align-right">{{ money($booking['total_amount']) }}</td>
                                                 <td class="align-right">{!! $booking['commission_status'] === 'earned' ? money($booking['venue_net_amount']) : '<span class="muted">—</span>' !!}</td>
                                                 <td class="align-right">
-                                                    @if ($booking['status'] === 'confirmed')
-                                                        <button class="btn btn--ghost btn--xs" type="button" data-owner-booking-status="{{ (int) $booking['id'] }}" data-status="completed">Mark completed</button>
-                                                    @endif
-                                                    @if (in_array($booking['status'], ['pending', 'confirmed'], true))
-                                                        <button class="btn btn--danger-ghost btn--xs" type="button" data-owner-booking-status="{{ (int) $booking['id'] }}" data-status="cancelled">Cancel</button>
-                                                    @endif
+                                                    <div class="owner-booking-actions">
+                                                        <a class="btn btn--ghost btn--xs" href="/bookings/{{ $booking['reference'] }}">View</a>
+                                                        @if ($booking['status'] === 'confirmed')
+                                                            <button class="btn btn--ghost btn--xs" type="button" data-owner-booking-status="{{ (int) $booking['id'] }}" data-status="completed">Mark completed</button>
+                                                        @endif
+                                                        @if (in_array($booking['status'], ['pending', 'confirmed'], true))
+                                                            <button class="btn btn--danger-ghost btn--xs" type="button" data-owner-booking-status="{{ (int) $booking['id'] }}" data-status="cancelled">Cancel</button>
+                                                        @endif
+                                                    </div>
                                                 </td>
                                             </tr>
                                         @endforeach
